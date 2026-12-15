@@ -1,13 +1,53 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState } from './contract';
 import { applyCommand } from './commands';
-import { citiesAwaitingOrders, newCityFields, tileYield } from './cities';
+import { advanceCities, citiesAwaitingOrders, cityReport, newCityFields, productionOptions, tileYield, workOptions } from './cities';
 import { engine } from './index';
 import { deserialize, serialize } from './save';
 import { makeState } from './test-utils';
+import { tilesInRange } from './hex';
+import { CITY_RULES } from './rules/cities';
 
 function withCity(state: GameState, tile: number, owner = 0): GameState {
   return { ...state, cities: [...state.cities, { id: state.cities.length + 1, owner, name: 'Essai', tile, founded: 1, ...newCityFields() }] };
+}
+
+function cityFixture(options: {
+  readonly population?: number;
+  readonly foodStored?: number;
+  readonly productionStored?: number;
+  readonly borderProgress?: number;
+  readonly producing?: GameState['cities'][number]['producing'];
+  readonly focus?: GameState['cities'][number]['focus'];
+  readonly tile?: number;
+} = {}): GameState {
+  const state = makeState({ units: [] });
+  const tile = options.tile ?? 3 * state.map.width + 3;
+  const city = {
+    id: 1,
+    owner: 0,
+    name: 'Essai',
+    tile,
+    founded: 1,
+    ...newCityFields(),
+    population: options.population ?? 1,
+    foodStored: options.foodStored ?? 0,
+    productionStored: options.productionStored ?? 0,
+    borderProgress: options.borderProgress ?? 0,
+    producing: options.producing ?? null,
+    focus: options.focus ?? 'balanced',
+  };
+  state.cities = [city];
+  const center = state.map.tiles[tile];
+  if (center !== undefined) center.owner = 0;
+  return state;
+}
+
+function owned(state: GameState, indices: readonly number[], owner = 0): void {
+  for (const index of indices) {
+    const tile = state.map.tiles[index];
+    if (tile !== undefined) tile.owner = owner;
+  }
 }
 
 describe('tile yields (F2 tables)', () => {
@@ -59,6 +99,226 @@ describe('city orders (F2)', () => {
     const built = { ...state, cities: state.cities.map((city) => (city.id === 1 ? { ...city, buildings: ['granary' as const] } : city)) };
     expect(applyCommand(built, 0, { type: 'SetProduction', cityId: 1, item: { kind: 'building', building: 'granary' } }))
       .toEqual({ ok: false, reason: 'CannotProduce' });
+  });
+});
+
+describe('city reports and tile selection (F2)', () => {
+  it('uses the city tile first, one extra tile per inhabitant, and the focus weights', () => {
+    const balanced = cityFixture();
+    const center = balanced.cities[0]?.tile ?? 0;
+    const productionTile = center + 1;
+    const foodTile = center - 8;
+    owned(balanced, [productionTile, foodTile]);
+    Object.assign(balanced.map.tiles[productionTile] as object, { terrain: 'plains', relief: 'hills' });
+    Object.assign(balanced.map.tiles[foodTile] as object, { terrain: 'grassland', relief: 'flat' });
+    expect(cityReport(balanced, 1)?.workedTiles).toEqual([center, productionTile]);
+
+    const food = structuredClone(balanced);
+    const foodCity = food.cities[0];
+    if (foodCity === undefined) throw new Error('Missing fixture city');
+    foodCity.focus = 'food';
+    expect(cityReport(food, 1)?.workedTiles).toEqual([center, foodTile]);
+
+    const production = structuredClone(balanced);
+    const productionCity = production.cities[0];
+    if (productionCity === undefined) throw new Error('Missing fixture city');
+    productionCity.focus = 'production';
+    expect(cityReport(production, 1)?.workedTiles).toEqual([center, productionTile]);
+  });
+
+  it('chooses enough food to avoid famine before following a production focus', () => {
+    const state = cityFixture({ population: 2, focus: 'production' });
+    const center = state.cities[0]?.tile ?? 0;
+    const productionTile = center + 1;
+    const foodTile = center - 8;
+    owned(state, [productionTile, foodTile]);
+    Object.assign(state.map.tiles[productionTile] as object, { terrain: 'plains', relief: 'hills' });
+    Object.assign(state.map.tiles[foodTile] as object, { terrain: 'grassland' });
+    const report = cityReport(state, 1);
+    expect(report?.workedTiles).toEqual([center, foodTile, productionTile]);
+    expect(report?.foodSurplus).toBeGreaterThanOrEqual(0);
+  });
+
+  it('lets the oldest city reserve a shared tile before the younger city', () => {
+    const state = makeState({ units: [] });
+    const olderTile = 3 * state.map.width + 2;
+    const youngerTile = 3 * state.map.width + 6;
+    const shared = 3 * state.map.width + 4;
+    state.cities = [
+      { id: 1, owner: 0, name: 'Ancienne', tile: olderTile, founded: 1, ...newCityFields() },
+      { id: 2, owner: 0, name: 'Récente', tile: youngerTile, founded: 2, ...newCityFields() },
+    ];
+    owned(state, [olderTile, youngerTile, shared]);
+    expect(cityReport(state, 1)?.workedTiles).toEqual([olderTile, shared]);
+    expect(cityReport(state, 2)?.workedTiles).toEqual([youngerTile]);
+  });
+
+  it('reports the food and production that drive the next city tick', () => {
+    const state = cityFixture({ productionStored: 8, producing: { kind: 'unit', unitType: 'workers' } });
+    const center = state.cities[0]?.tile ?? 0;
+    const nearby = center + 1;
+    owned(state, [nearby]);
+    const report = cityReport(state, 1);
+    expect(report).toMatchObject({
+      cityId: 1,
+      workedTiles: [center, nearby],
+      foodEaten: 2,
+      foodSurplus: 2,
+      foodToGrow: CITY_RULES.growth.base,
+      turnsToGrow: 8,
+      productionCost: 25,
+      turnsToComplete: 9,
+      blocked: null,
+    });
+    expect(cityReport(state, 99)).toBeNull();
+  });
+
+  it('offers every unit and missing building cheapest first, using current yield and stock', () => {
+    const state = cityFixture({ productionStored: 10 });
+    const center = state.cities[0]?.tile ?? 0;
+    owned(state, [center + 1]);
+    expect(productionOptions(state, 1).map(({ item, cost, turns }) => ({ item, cost, turns }))).toEqual([
+      { item: { kind: 'unit', unitType: 'scout' }, cost: 15, turns: 3 },
+      { item: { kind: 'unit', unitType: 'militia' }, cost: 20, turns: 5 },
+      { item: { kind: 'unit', unitType: 'workers' }, cost: 25, turns: 8 },
+      { item: { kind: 'unit', unitType: 'settlers' }, cost: 35, turns: 13 },
+      { item: { kind: 'building', building: 'granary' }, cost: 40, turns: 15 },
+      { item: { kind: 'building', building: 'workshop' }, cost: 50, turns: 20 },
+    ]);
+    const city = state.cities[0];
+    if (city === undefined) throw new Error('Missing fixture city');
+    city.buildings.push('granary');
+    expect(productionOptions(state, 1).some((option) => option.item.kind === 'building' && option.item.building === 'granary')).toBe(false);
+  });
+
+  it('offers clearing first, then only improvements allowed by the worked tile', () => {
+    const state = makeState({ units: [{ id: 1, type: 'workers', tile: 31 }] });
+    state.map.tiles[31]!.owner = 0;
+    state.map.tiles[31]!.vegetation = 'forest';
+    expect(workOptions(state, 1)).toEqual([{ work: 'clear', turns: 4 }]);
+    state.map.tiles[31]!.vegetation = 'none';
+    expect(workOptions(state, 1)).toEqual([{ work: 'farm', turns: 5 }]);
+    state.map.tiles[31]!.relief = 'hills';
+    expect(workOptions(state, 1)).toEqual([{ work: 'farm', turns: 5 }, { work: 'mine', turns: 6 }]);
+    state.cities = [{ id: 1, owner: 0, name: 'Essai', tile: 31, founded: 1, ...newCityFields() }];
+    expect(workOptions(state, 1)).toEqual([]);
+    expect(workOptions(state, 99)).toEqual([]);
+  });
+});
+
+describe('city turns (F2)', () => {
+  it('grows on the reported turn and keeps the remaining food', () => {
+    const state = cityFixture();
+    const center = state.cities[0]?.tile ?? 0;
+    const foodTile = center + 1;
+    owned(state, [foodTile]);
+    for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
+      if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
+    }
+    const turns = cityReport(state, 1)?.turnsToGrow;
+    expect(turns).toBe(8);
+    let current = state;
+    for (let turn = 0; turn < (turns ?? 0) - 1; turn++) current = advanceCities(current, 0).state;
+    expect(current.cities[0]?.population).toBe(1);
+    const grew = advanceCities(current, 0);
+    expect(grew.state.cities[0]).toMatchObject({ population: 2, foodStored: 1 });
+    expect(grew.events).toContainEqual({ type: 'CityGrew', player: 0, cityId: 1, population: 2 });
+  });
+
+  it('starves after the reported number of turns, but preserves a one-person city', () => {
+    const state = cityFixture({ population: 2, foodStored: 3 });
+    const center = state.cities[0]?.tile ?? 0;
+    const barren = center + 1;
+    owned(state, [barren]);
+    const barrenTile = state.map.tiles[barren];
+    if (barrenTile === undefined) throw new Error('Missing fixture tile');
+    barrenTile.terrain = 'desert';
+    for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
+      if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
+    }
+    expect(cityReport(state, 1)?.turnsToStarve).toBe(2);
+    const first = advanceCities(state, 0);
+    const second = advanceCities(first.state, 0);
+    expect(second.state.cities[0]).toMatchObject({ population: 1, foodStored: 0 });
+    expect(second.events).toContainEqual({ type: 'CityStarved', player: 0, cityId: 1, population: 1 });
+    const alone = advanceCities(second.state, 0);
+    expect(alone.state.cities[0]?.population).toBe(1);
+    expect(alone.state.cities[0]?.foodStored).toBe(0);
+    expect(alone.events.some((event) => event.type === 'CityStarved')).toBe(false);
+  });
+
+  it('blocks settlers at one inhabitant, then completes them after the city grows', () => {
+    const state = cityFixture({ productionStored: 34, producing: { kind: 'unit', unitType: 'settlers' } });
+    const center = state.cities[0]?.tile ?? 0;
+    owned(state, [center + 1]);
+    for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
+      if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
+    }
+    expect(cityReport(state, 1)).toMatchObject({ blocked: 'NeedsPopulation', turnsToComplete: null });
+    let current = advanceCities(state, 0).state;
+    expect(current.cities[0]?.productionStored).toBe(35);
+    expect(current.units).toHaveLength(0);
+    for (let turn = 0; turn < 6; turn++) current = advanceCities(current, 0).state;
+    const completed = advanceCities(current, 0);
+    expect(completed.state.cities[0]).toMatchObject({ population: 1, producing: null, productionStored: 2 });
+    expect(completed.state.units).toHaveLength(1);
+    expect(completed.state.units[0]).toMatchObject({ type: 'settlers', owner: 0, tile: center, movesLeft: 2 });
+    expect(completed.events).toContainEqual({
+      type: 'ProductionCompleted', player: 0, cityId: 1, item: { kind: 'unit', unitType: 'settlers' }, unitId: 1,
+    });
+  });
+
+  it('adds a finished building bonus on the following city tick', () => {
+    const state = cityFixture({ productionStored: 49, producing: { kind: 'building', building: 'workshop' } });
+    const center = state.cities[0]?.tile ?? 0;
+    owned(state, [center + 1]);
+    for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
+      if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
+    }
+    const before = cityReport(state, 1);
+    expect(before?.turnsToComplete).toBe(1);
+    const completed = advanceCities(state, 0);
+    expect(completed.state.cities[0]?.buildings).toEqual(['workshop']);
+    expect(completed.events).toContainEqual({
+      type: 'ProductionCompleted', player: 0, cityId: 1, item: { kind: 'building', building: 'workshop' }, unitId: null,
+    });
+    expect(cityReport(completed.state, 1)?.yield.production).toBe((before?.yield.production ?? 0) + 2);
+  });
+
+  it('keeps production when the city changes its current item', () => {
+    const state = cityFixture({ productionStored: 17 });
+    const selected = applyCommand(state, 0, { type: 'SetProduction', cityId: 1, item: { kind: 'unit', unitType: 'workers' } });
+    expect(selected.ok).toBe(true);
+    if (!selected.ok) return;
+    expect(selected.state.cities[0]?.productionStored).toBe(17);
+  });
+
+  it('expands one best bordering tile at each increasing cost without taking foreign land', () => {
+    const state = cityFixture({ borderProgress: 6 });
+    const center = state.cities[0]?.tile ?? 0;
+    const firstRing = tilesInRange(state.map, center, 1);
+    owned(state, firstRing);
+    const area = tilesInRange(state.map, center, CITY_RULES.radius);
+    const ringTwo = area.filter((tile) => !firstRing.includes(tile) && tile !== center);
+    const foreign = ringTwo[0];
+    if (foreign === undefined) throw new Error('Missing ring tile');
+    owned(state, [foreign], 1);
+    const candidates = ringTwo.filter((tile) => tile !== foreign);
+    for (const [rank, tile] of candidates.entries()) {
+      const ground = state.map.tiles[tile];
+      if (ground !== undefined) {
+        ground.terrain = rank === 0 ? 'plains' : 'grassland';
+        ground.relief = rank === 0 ? 'hills' : 'flat';
+      }
+    }
+    const first = advanceCities(state, 0);
+    const expandedTile = first.events.find((event) => event.type === 'TerritoryExpanded');
+    expect(expandedTile).toEqual({ type: 'TerritoryExpanded', player: 0, cityId: 1, tile: candidates[0] });
+    expect(first.state.map.tiles[foreign]?.owner).toBe(1);
+    expect(first.state.cities[0]?.borderProgress).toBe(0);
+    let current = first.state;
+    for (let turn = 0; turn < 5; turn++) current = advanceCities(current, 0).state;
+    expect(advanceCities(current, 0).events.some((event) => event.type === 'TerritoryExpanded')).toBe(true);
   });
 });
 

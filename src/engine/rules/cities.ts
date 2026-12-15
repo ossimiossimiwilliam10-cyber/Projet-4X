@@ -10,4 +10,10 @@ export const CITY_RULES = {
   borderGain: { perTurn: 1, perInhabitant: 1 },
   /** Progress for each tile claimed after the first ring, `n` from 0: `base + perTile × n`. */
   borderCost: { base: 8, perTile: 4 },
+  /** Relative weights when two city tiles have different food and production. */
+  selectionWeights: {
+    food: { food: 1, production: 0 },
+    production: { food: 0, production: 1 },
+    balanced: { food: 1, production: 1 },
+  },
 } as const;
