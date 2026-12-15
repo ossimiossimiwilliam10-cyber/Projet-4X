@@ -59,6 +59,56 @@ Hypothèses :
 Terre ; un peuple, puis un État ; un nom de code en attendant) sont dans `vision.md`, avec la
 feuille de route de F0 à F7.
 
+### 3. Une carte gigantesque, et des hexagones découpés en sous-cases (15/12/2026)
+
+**Ton idée** : une carte la plus grande possible, « obscène » en taille. Et pour que ça ait du sens,
+chaque hexagone se découpe en sous-cases (par exemple des sous-hexagones) : sur une carte aussi
+grande, une unité ne devrait pas traverser un hexagone entier en un tour. **Pour plus tard** :
+d'abord les phases principales.
+
+**L'avis de Claude** : c'est une vraie idée neuve, et elle vise un vrai défaut du genre, l'échelle.
+- Aujourd'hui, si la grande carte (106 × 66, environ 7 000 cases) était la Terre, une case ferait
+  environ 290 km de large : la France tiendrait en trois cases et demie.
+- Découper chaque hexagone en 7 (un au centre, six autour) multiplie les cases par 7 à chaque
+  niveau : 49 000 cases de 110 km, puis 343 000 cases de 41 km. Une Terre en cases de 25 km en
+  compterait près d'un million : là, on est dans l'obscène.
+- **Le plus intéressant n'est pas la taille, c'est ce qu'on fait à chaque échelle.** Ma
+  proposition : les grands hexagones deviennent des provinces (les frontières, l'administration,
+  et plus tard leur population, leurs impôts, leur opinion, ce qui sert le côté géopolitique) ; les
+  petits servent aux déplacements et aux batailles. Deux échelles qui ont chacune un rôle, plutôt
+  qu'une carte simplement plus grande.
+
+**Ce que ça coûte** (pour décider en connaissance de cause) :
+- **La sauvegarde.** Le moteur range chaque case comme un petit objet : la grande carte pèse déjà
+  545 Ko. À 343 000 cases, ce serait environ 27 Mo, trop pour le navigateur et trop lent à écrire à
+  chaque tour. Il faudra un format compact pour la carte. C'est la seule décision qu'il vaut mieux
+  prendre tôt, au plus tard avec la vraie Terre (F7), qui en aura besoin aussi.
+- **L'affichage.** Personne ne dessine 343 000 hexagones à la fois sur l'Iris Xe. Vue de loin, la
+  carte doit se simplifier (les provinces), et le détail n'apparaître qu'en zoomant. Le découpage
+  en blocs qu'Antigravity a fait en F1 est une bonne base.
+- **Les trajets et l'IA.** Chercher un chemin sur des centaines de milliers de cases, pour chaque
+  unité, à chaque tour, devient lent. Les sous-cases aident justement : on planifie sur les grands
+  hexagones, puis on affine sur les petits.
+- La vitesse des unités se règle aussi avec la durée des tours, qui raccourcit au fil des ères.
+
+**Quand** : après les phases principales, comme tu le dis ; on en reparle au plus tard avant F7.
+
+### 4. Plus tard, la 3D (15/12/2026)
+
+**Ton idée** : le jeu est en 2D pour l'instant ; plus tard, on pourra passer à la 3D.
+
+**L'avis de Claude** : c'est possible sans toucher aux règles.
+- Le moteur ne sait rien de l'affichage. Seul `src/render/` serait refait, avec une bibliothèque
+  3D (three.js ou Babylon.js) à la place de PixiJS.
+- Mais la 3D va contre un pilier que tu as choisi (« en 2D, fluide sur ta puce Iris Xe ») et contre
+  l'idée 3 : une carte gigantesque en 3D sur l'Iris Xe serait la combinaison la plus lourde. Il
+  faudra choisir où mettre la puissance.
+- Un bon entre-deux, faisable à tout moment : une « 2,5D » dans PixiJS, avec le relief dessiné en
+  lumière et en ombre et des hexagones légèrement en relief. Beaucoup de profondeur pour peu de
+  calcul : un bon travail pour Antigravity.
+
+**Quand** : après les phases principales, et sur ta décision, puisque ça change un pilier.
+
 ## Repères
 
 - Un prototype jouable : de l'ordre de 10 000 lignes et d'une dizaine de longues sessions.
