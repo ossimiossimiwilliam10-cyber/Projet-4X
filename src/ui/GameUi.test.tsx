@@ -43,7 +43,8 @@ describe('TopBar', () => {
       <TopBar
         turn={7}
         peopleName="Peuple de Valorie"
-        awaitingOrdersCount={2}
+        awaitingUnitsCount={2}
+        awaitingCitiesCount={1}
         onSelectNextAwaiting={() => {}}
         onEndTurn={onEndTurn}
         onToggleMenu={() => {}}
@@ -193,13 +194,16 @@ describe('In-game keyboard shortcuts (Entrée, Échap, F, Espace, Tab)', () => {
       expect(screen.getByText('Éclaireur')).toBeTruthy();
     });
 
-    // Space sends SkipUnit for Éclaireur, then selects Pionniers (first remaining awaiting unit).
+    // Space sends SkipUnit for Éclaireur, then advances forward to Milice, and Tab cycles back to Pionniers.
     fireEvent.keyDown(window, { key: ' ', code: 'Space' });
     expect(applySpy).toHaveBeenCalledWith(
       expect.anything(),
       0,
       expect.objectContaining({ type: 'SkipUnit' }),
     );
+    expect(screen.getByText('Milice')).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'Tab', code: 'Tab' });
     expect(screen.getByText('Pionniers')).toBeTruthy();
 
     // F sends FoundCity for Pionniers, founding the capital and selecting Milice.

@@ -34,6 +34,16 @@ export const VEGETATION_COLORS = {
   marshReed: 0x394f2d,
 } as const;
 
+export const IMPROVEMENT_COLORS = {
+  farmCropGold: 0xcfa74a,
+  farmCropGreen: 0x678f3f,
+  farmFurrow: 0x2d2417,
+  mineTimber: 0xb08046,
+  mineShaft: 0x14171f,
+  mineOre: 0x8b98a6,
+  mineOutline: 0x262c35,
+} as const;
+
 export interface PlayerColorScheme {
   fill: number;
   border: number;
@@ -100,6 +110,14 @@ export const OVERLAY_COLORS = {
   turnBadgeText: 0xf7e7b4,
   cityBannerFill: 0x12161f,
   cityBannerText: 0xedeff4,
+  workableStroke: 0xc5d2e4,
+  workedFill: 0x7ad67a,
+  workedStroke: 0x95ec8e,
+  yieldPillFill: 0x0b0f17,
+  yieldFoodPip: 0x6ce06c,
+  yieldProdPip: 0xf0a23b,
+  workerActiveRing: 0xf0b84a,
+  workerGlyph: 0xffe39e,
 } as const;
 
 export function scaleColor(rgb: number, factor: number): number {

@@ -3,16 +3,23 @@ import { engine } from '../app/engine';
 import type { FeedMessage } from '../app/session';
 import {
   Visibility,
+  type CityId,
   type Command,
   type GameState,
   type PathPlan,
+  type ProductionOption,
   type TileIndex,
   type UnitId,
+  type WorkOption,
 } from '../engine/contract';
 import MapView from '../render/MapView';
+import type { CityOverlayData } from '../render/WorldRenderer';
+import CityPanel from './CityPanel';
 import EventFeed from './EventFeed';
 import GameMenu from './GameMenu';
 import {
+  formatPathArrival,
+  IMPROVEMENT_LABELS,
   RELIEF_LABELS,
   TERRAIN_LABELS,
   UI_LABELS,
@@ -23,18 +30,22 @@ import UnitPanel from './UnitPanel';
 
 const EMPTY_TILES: readonly TileIndex[] = [];
 const EMPTY_COMMANDS: readonly Command[] = [];
+const EMPTY_WORK_OPTIONS: readonly WorkOption[] = [];
+const EMPTY_PRODUCTION_OPTIONS: readonly ProductionOption[] = [];
 
 export interface GameScreenProps {
   gameState: GameState;
   selectedUnitId: UnitId | null;
+  selectedCityId: CityId | null;
   messages: readonly FeedMessage[];
   hasManualSave: boolean;
   cameraFocusKey: number;
   focusedTile: TileIndex | null;
   tileFocusKey: number;
   onCommand(command: Command): void;
-  onSelectUnit(unitId: UnitId | null): void;
-  onSelectUnitOnTile(tile: TileIndex): void;
+  onSelectCity(cityId: CityId | null): void;
+  onClearSelection(): void;
+  onSelectOnTile(tile: TileIndex): void;
   onSelectNextAwaiting(): void;
   onSaveManual(): Promise<boolean>;
   onLoadManual(): Promise<boolean>;
@@ -46,14 +57,16 @@ export interface GameScreenProps {
 export default function GameScreen({
   gameState,
   selectedUnitId,
+  selectedCityId,
   messages,
   hasManualSave,
   cameraFocusKey,
   focusedTile,
   tileFocusKey,
   onCommand,
-  onSelectUnit,
-  onSelectUnitOnTile,
+  onSelectCity,
+  onClearSelection,
+  onSelectOnTile,
   onSelectNextAwaiting,
   onSaveManual,
   onLoadManual,
@@ -64,12 +77,18 @@ export default function GameScreen({
   const [hoveredTile, setHoveredTile] = useState<TileIndex | null>(null);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [showFps, setShowFps] = useState<boolean>(false);
+  const [devRevealAll, setDevRevealAll] = useState<boolean>(false);
 
   const humanPlayer = gameState.players[0];
   const peopleName = humanPlayer?.peopleName ?? 'Peuple';
 
   const awaitingUnits = useMemo(
     () => engine.unitsAwaitingOrders(gameState, 0),
+    [gameState],
+  );
+
+  const awaitingCities = useMemo(
+    () => engine.citiesAwaitingOrders(gameState, 0),
     [gameState],
   );
 
@@ -96,6 +115,46 @@ export default function GameScreen({
     [gameState, selectedUnit],
   );
 
+  const workOptions = useMemo(
+    () => (selectedUnit ? engine.workOptions(gameState, selectedUnit.id) : EMPTY_WORK_OPTIONS),
+    [gameState, selectedUnit],
+  );
+
+  const selectedCity = useMemo(
+    () =>
+      selectedCityId !== null
+        ? (gameState.cities.find((c) => c.id === selectedCityId && c.owner === 0) ?? null)
+        : null,
+    [gameState.cities, selectedCityId],
+  );
+
+  const selectedCityReport = useMemo(
+    () => (selectedCity ? engine.cityReport(gameState, selectedCity.id) : null),
+    [gameState, selectedCity],
+  );
+
+  const selectedCityProductionOptions = useMemo(
+    () =>
+      selectedCity
+        ? engine.productionOptions(gameState, selectedCity.id)
+        : EMPTY_PRODUCTION_OPTIONS,
+    [gameState, selectedCity],
+  );
+
+  const selectedCityOverlay = useMemo<CityOverlayData | null>(() => {
+    if (!selectedCity || !selectedCityReport) return null;
+    const workedSet = new Set(selectedCityReport.workedTiles);
+    return {
+      cityId: selectedCity.id,
+      cityTile: selectedCity.tile,
+      tiles: selectedCityReport.workableTiles.map((tile) => ({
+        tile,
+        worked: workedSet.has(tile),
+        yield: engine.tileYield(gameState, tile),
+      })),
+    };
+  }, [gameState, selectedCity, selectedCityReport]);
+
   const pathPlan = useMemo<PathPlan | null>(() => {
     if (!selectedUnit) return null;
     const target =
@@ -110,7 +169,10 @@ export default function GameScreen({
 
   const hoveredDescription = useMemo<string | null>(() => {
     if (hoveredTile === null) return null;
-    const vis = humanPlayer?.visibility[hoveredTile] ?? Visibility.Unknown;
+    const vis =
+      import.meta.env.DEV && devRevealAll
+        ? Visibility.Visible
+        : (humanPlayer?.visibility[hoveredTile] ?? Visibility.Unknown);
     if (vis === Visibility.Unknown) {
       return UI_LABELS.unknownTile;
     }
@@ -124,19 +186,21 @@ export default function GameScreen({
     if (tile.vegetation !== 'none') {
       parts.push(VEGETATION_LABELS[tile.vegetation]);
     }
+    if (tile.improvement !== null) {
+      parts.push(IMPROVEMENT_LABELS[tile.improvement]);
+    }
     const city = gameState.cities.find((c) => c.tile === hoveredTile);
     if (city) {
-      parts.push(`Cité : ${city.name}`);
+      parts.push(`${city.name} · ${city.population}`);
     } else if (tile.owner !== null) {
       const ownerName = gameState.players[tile.owner]?.peopleName;
       if (ownerName) parts.push(ownerName);
     }
     if (pathPlan && hoveredTile !== selectedUnit?.tile) {
-      const plural = pathPlan.turns > 1 ? 's' : '';
-      parts.push(`Trajet : ${pathPlan.turns} tour${plural}`);
+      parts.push(formatPathArrival(pathPlan.turns));
     }
     return parts.join(' · ');
-  }, [gameState, hoveredTile, humanPlayer, pathPlan, selectedUnit]);
+  }, [devRevealAll, gameState, hoveredTile, humanPlayer, pathPlan, selectedUnit]);
 
   const handleRightClickTile = useCallback(
     (tile: TileIndex) => {
@@ -161,12 +225,18 @@ export default function GameScreen({
         return;
       }
 
+      if (import.meta.env.DEV && (event.code === 'F9' || event.key === 'F9')) {
+        event.preventDefault();
+        setDevRevealAll((prev) => !prev);
+        return;
+      }
+
       if (event.key === 'Escape' || event.code === 'Escape') {
         event.preventDefault();
         if (menuOpen) {
           setMenuOpen(false);
         } else {
-          onSelectUnit(null);
+          onClearSelection();
         }
         return;
       }
@@ -214,7 +284,7 @@ export default function GameScreen({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [menuOpen, onCommand, onSelectNextAwaiting, onSelectUnit, selectedUnitId]);
+  }, [menuOpen, onClearSelection, onCommand, onSelectNextAwaiting, selectedUnitId]);
 
   const handleMenuSave = () => {
     void onSaveManual().then((saved) => {
@@ -249,7 +319,8 @@ export default function GameScreen({
       <TopBar
         turn={gameState.turn}
         peopleName={peopleName}
-        awaitingOrdersCount={awaitingUnits.length}
+        awaitingUnitsCount={awaitingUnits.length}
+        awaitingCitiesCount={awaitingCities.length}
         onSelectNextAwaiting={onSelectNextAwaiting}
         onEndTurn={() => onCommand({ type: 'EndTurn' })}
         onToggleMenu={() => setMenuOpen((prev) => !prev)}
@@ -259,6 +330,7 @@ export default function GameScreen({
         <MapView
           gameState={gameState}
           selectedUnitId={selectedUnit?.id ?? null}
+          selectedCityOverlay={selectedCityOverlay}
           reachableTiles={reachableTiles}
           hoveredTile={hoveredTile}
           pathPlan={pathPlan}
@@ -266,9 +338,11 @@ export default function GameScreen({
           focusedTile={focusedTile}
           tileFocusKey={tileFocusKey}
           showFps={showFps}
+          devRevealAll={devRevealAll}
           onHoverTile={setHoveredTile}
-          onLeftClickTile={onSelectUnitOnTile}
+          onLeftClickTile={onSelectOnTile}
           onRightClickTile={handleRightClickTile}
+          onClickCityBanner={onSelectCity}
         />
 
         <EventFeed messages={messages} />
@@ -278,14 +352,26 @@ export default function GameScreen({
             unit={selectedUnit}
             unitInfo={selectedUnitInfo}
             legalCommands={legalCommands}
+            workOptions={workOptions}
             onCommand={onCommand}
+          />
+        )}
+
+        {selectedCity && selectedCityReport && (
+          <CityPanel
+            city={selectedCity}
+            report={selectedCityReport}
+            productionOptions={selectedCityProductionOptions}
+            onCommand={onCommand}
+            onClose={onClearSelection}
           />
         )}
 
         <div className="status-strip">
           {hoveredDescription && <span className="tile-readout">{hoveredDescription}</span>}
           <span className="shortcut-readout">
-            Entrée : Fin du tour · Tab : Unité suiv. · F3 : IPS
+            Entrée : Fin du tour · Tab : Ordre suiv. · F3 : IPS
+            {import.meta.env.DEV ? ' · F9 : Carte (dev)' : ''}
           </span>
         </div>
       </div>

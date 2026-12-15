@@ -14,15 +14,17 @@ export default function App({ sessionDeps }: AppProps) {
       <GameScreen
         gameState={session.gameState}
         selectedUnitId={session.selectedUnitId}
+        selectedCityId={session.selectedCityId}
         messages={session.messages}
         hasManualSave={session.hasManualSave}
         cameraFocusKey={session.cameraFocusKey}
         focusedTile={session.focusedTile}
         tileFocusKey={session.tileFocusKey}
         onCommand={session.dispatchCommand}
-        onSelectUnit={session.selectUnit}
-        onSelectUnitOnTile={session.selectUnitOnTile}
-        onSelectNextAwaiting={session.selectNextAwaitingUnit}
+        onSelectCity={session.selectCity}
+        onClearSelection={session.clearSelection}
+        onSelectOnTile={session.selectOnTile}
+        onSelectNextAwaiting={session.selectNextAwaiting}
         onSaveManual={session.saveManual}
         onLoadManual={session.loadManual}
         onExportFile={session.exportFile}

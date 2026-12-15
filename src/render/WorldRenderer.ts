@@ -9,17 +9,21 @@ import {
 import {
   Visibility,
   type City,
+  type CityId,
   type GameMap,
   type GameState,
+  type Improvement,
   type PathPlan,
   type Relief,
+  type Tile,
   type TileIndex,
   type Unit,
   type UnitId,
   type Vegetation,
+  type Yield,
 } from '../engine/contract';
 import { DIRECTIONS, neighbor } from '../engine/hex';
-import { UNIT_SYMBOLS } from '../ui/labels';
+import { formatPathTurnMarker, UNIT_SYMBOLS } from '../ui/labels';
 import {
   computeTilesCentroid,
   HEX_ROW_STEP,
@@ -40,6 +44,7 @@ import {
   getPlayerColors,
   HEX_GRID_LINE_ALPHA,
   HEX_GRID_LINE_COLOR,
+  IMPROVEMENT_COLORS,
   OVERLAY_COLORS,
   RELIEF_COLORS,
   scaleColor,
@@ -68,15 +73,18 @@ interface TerrainChunk {
   maxY: number;
   context: GraphicsContext;
   instances: Graphics[];
-  cachedVis: Int8Array;
+  cachedKeys: Int32Array;
   isEmpty: boolean;
 }
 
 interface CityVisual {
-  cityId: number;
+  cityId: CityId;
+  owner: number;
   tile: TileIndex;
   baseX: number;
   baseY: number;
+  bannerWidth: number;
+  bannerHeight: number;
   copies: Array<{
     root: Container;
     marker: Graphics;
@@ -95,6 +103,7 @@ interface UnitStackVisual {
     root: Container;
     disc: Graphics;
     symbol: Text;
+    workBadge: Graphics;
     countBadge: Container;
     countBg: Graphics;
     countText: Text;
@@ -109,15 +118,29 @@ export interface FpsStats {
   totalChunks: number;
 }
 
+export interface CityTileYieldOverlay {
+  tile: TileIndex;
+  worked: boolean;
+  yield: Yield;
+}
+
+export interface CityOverlayData {
+  cityId: CityId;
+  cityTile: TileIndex;
+  tiles: readonly CityTileYieldOverlay[];
+}
+
 export interface WorldRendererCallbacks {
   onHoverTile(tile: TileIndex | null): void;
   onLeftClickTile(tile: TileIndex): void;
   onRightClickTile(tile: TileIndex): void;
+  onClickCityBanner?(cityId: CityId): void;
   onFpsSample?(stats: FpsStats): void;
 }
 
 export interface OverlayRenderData {
   selectedUnitId: UnitId | null;
+  selectedCityOverlay: CityOverlayData | null;
   reachableTiles: readonly TileIndex[];
   hoveredTile: TileIndex | null;
   pathPlan: PathPlan | null;
@@ -127,17 +150,102 @@ function maybeDim(color: number, exploredOnly: boolean): number {
   return exploredOnly ? scaleColor(color, EXPLORED_DIM_FACTOR) : color;
 }
 
-function drawReliefAndVegetation(
+function encodeVegetation(v: Vegetation): number {
+  if (v === 'forest') return 1;
+  if (v === 'jungle') return 2;
+  if (v === 'marsh') return 3;
+  return 0;
+}
+
+function encodeImprovement(imp: Improvement | null): number {
+  if (imp === 'farm') return 1;
+  if (imp === 'mine') return 2;
+  return 0;
+}
+
+function encodeTileChunkKey(vis: Visibility, tile: Tile | undefined): number {
+  if (!tile || vis === Visibility.Unknown) return 0;
+  return (vis & 0x3) | (encodeVegetation(tile.vegetation) << 2) | (encodeImprovement(tile.improvement) << 5);
+}
+
+function drawImprovement(
+  ctx: GraphicsContext,
+  cx: number,
+  cy: number,
+  improvement: Improvement,
+  onHills: boolean,
+  dimmed: boolean,
+): void {
+  const iy = onHills ? cy + 5 : cy + 1;
+
+  if (improvement === 'farm') {
+    const gold = maybeDim(IMPROVEMENT_COLORS.farmCropGold, dimmed);
+    const green = maybeDim(IMPROVEMENT_COLORS.farmCropGreen, dimmed);
+    const furrow = maybeDim(IMPROVEMENT_COLORS.farmFurrow, dimmed);
+
+    // Three tilted agricultural strips inside a neat cultivated parcel
+    const strips = [
+      { y0: iy - 6, y1: iy - 2, color: gold, skew: -2 },
+      { y0: iy - 2, y1: iy + 2, color: green, skew: 0 },
+      { y0: iy + 2, y1: iy + 6, color: gold, skew: 2 },
+    ] as const;
+
+    for (const s of strips) {
+      ctx
+        .poly([
+          cx - 10 + s.skew,
+          s.y0,
+          cx + 9 + s.skew,
+          s.y0,
+          cx + 11 + s.skew,
+          s.y1,
+          cx - 8 + s.skew,
+          s.y1,
+        ])
+        .fill({ color: s.color, alpha: 0.92 })
+        .stroke({ color: furrow, width: 1, alpha: 0.78 });
+    }
+    return;
+  }
+
+  // Mine: timbered adit portal + angular ore heaps
+  const timber = maybeDim(IMPROVEMENT_COLORS.mineTimber, dimmed);
+  const shaft = maybeDim(IMPROVEMENT_COLORS.mineShaft, dimmed);
+  const ore = maybeDim(IMPROVEMENT_COLORS.mineOre, dimmed);
+  const outline = maybeDim(IMPROVEMENT_COLORS.mineOutline, dimmed);
+
+  // Timbered tunnel portal
+  ctx
+    .poly([cx - 8, iy + 6, cx - 6, iy - 4, cx + 3, iy - 4, cx + 5, iy + 6])
+    .fill({ color: timber })
+    .stroke({ color: outline, width: 1.1 });
+  ctx
+    .poly([cx - 5.2, iy + 6, cx - 3.8, iy - 1.5, cx + 0.8, iy - 1.5, cx + 2.2, iy + 6])
+    .fill({ color: shaft });
+
+  // Ore heaps beside the shaft
+  ctx
+    .poly([cx + 4, iy + 6, cx + 8, iy + 0.5, cx + 12, iy + 6])
+    .fill({ color: ore })
+    .stroke({ color: outline, width: 1 });
+  ctx
+    .poly([cx + 1.5, iy + 6.5, cx + 5, iy + 2.2, cx + 8.5, iy + 6.5])
+    .fill({ color: ore, alpha: 0.9 })
+    .stroke({ color: outline, width: 0.9 });
+}
+
+function drawTileFeatures(
   ctx: GraphicsContext,
   cx: number,
   cy: number,
   relief: Relief,
   vegetation: Vegetation,
+  improvement: Improvement | null,
   dimmed: boolean,
 ): void {
-  const hasBoth = relief === 'hills' && vegetation !== 'none';
-  const reliefY = hasBoth ? cy - 5 : cy;
-  const vegY = hasBoth ? cy + 6 : cy;
+  const shiftHillsUp = relief === 'hills' && (vegetation !== 'none' || improvement !== null);
+  const reliefY = shiftHillsUp ? cy - 5.5 : cy;
+  const vegY = relief === 'hills' ? cy + 5.5 : cy;
 
   if (relief === 'mountains') {
     const shadow = maybeDim(RELIEF_COLORS.mountainShadow, dimmed);
@@ -179,10 +287,15 @@ function drawReliefAndVegetation(
       .stroke({ color: stroke, width: 1.9, alpha: 0.68 });
   }
 
+  if (improvement !== null) {
+    drawImprovement(ctx, cx, cy, improvement, relief === 'hills', dimmed);
+    return;
+  }
+
   if (vegetation === 'forest') {
     const fill = maybeDim(VEGETATION_COLORS.forestFill, dimmed);
     const stroke = maybeDim(VEGETATION_COLORS.forestStroke, dimmed);
-    const offsets: ReadonlyArray< readonly [number, number] > = [
+    const offsets: ReadonlyArray<readonly [number, number]> = [
       [0, -4],
       [-6.5, 2.5],
       [6.5, 2.5],
@@ -256,16 +369,19 @@ export class WorldRenderer {
   private maxWorldY = 1;
 
   private lastBordersSignature = '';
-  private cityVisuals = new Map<number, CityVisual>();
+  private cityVisuals = new Map<CityId, CityVisual>();
   private unitStackVisuals = new Map<TileIndex, UnitStackVisual>();
 
   private currentState: GameState | null = null;
   private overlayData: OverlayRenderData = {
     selectedUnitId: null,
+    selectedCityOverlay: null,
     reachableTiles: [],
     hoveredTile: null,
     pathPlan: null,
   };
+
+  private devRevealAll = false;
 
   private cameraX = 0;
   private cameraY = 0;
@@ -378,6 +494,16 @@ export class WorldRenderer {
     this.fpsAccumMs = 0;
   }
 
+  setDevRevealAll(enabled: boolean): void {
+    const next = import.meta.env.DEV ? enabled : false;
+    if (this.devRevealAll === next) return;
+    this.devRevealAll = next;
+    if (this.initialized && !this.disposed && this.currentState) {
+      this.syncState(this.currentState);
+      this.applyCameraTransform();
+    }
+  }
+
   setState(state: GameState): void {
     this.currentState = state;
     if (!this.initialized || this.disposed) return;
@@ -389,7 +515,9 @@ export class WorldRenderer {
     this.overlayData = data;
     if (!this.initialized || this.disposed) return;
     if (this.currentState) {
-      this.syncUnits(this.currentState);
+      const humanVis = this.currentState.players[0]?.visibility ?? [];
+      this.syncCities(this.currentState, humanVis);
+      this.syncUnits(this.currentState, humanVis);
     }
     this.redrawOverlay();
     this.applyCameraTransform();
@@ -425,6 +553,13 @@ export class WorldRenderer {
     }
   }
 
+  private tileVisibility(humanVis: readonly Visibility[], tileIdx: TileIndex): Visibility {
+    if (this.devRevealAll && import.meta.env.DEV) {
+      return Visibility.Visible;
+    }
+    return humanVis[tileIdx] ?? Visibility.Unknown;
+  }
+
   private getMinZoom(): number {
     if (!this.initialized || this.disposed) return 0.2;
     const vw = Math.max(320, this.app.screen.width);
@@ -433,7 +568,6 @@ export class WorldRenderer {
     const fitW = vw / Math.max(1, this.wrapWidth * 1.06);
     const fitH = vh / (totalH * 1.08);
     const fitWholeMap = Math.min(fitW, fitH);
-    // Guarantee 3 wrap copies [-1, 0, +1] always cover the viewport width without seam or edge.
     const threeCopyFloor = vw / Math.max(1, this.wrapWidth * 1.95);
     return Math.max(threeCopyFloor, Math.min(0.45, fitWholeMap * 0.92));
   }
@@ -457,7 +591,7 @@ export class WorldRenderer {
     this.updateDirtyTerrainChunks(map, humanVis);
     this.syncBorders(map, humanVis);
     this.syncCities(state, humanVis);
-    this.syncUnits(state);
+    this.syncUnits(state, humanVis);
     this.updateWrapOffsets();
   }
 
@@ -513,8 +647,8 @@ export class WorldRenderer {
         }
 
         const tileCapacity = (endRow - startRow) * (endCol - startCol);
-        const cachedVis = new Int8Array(tileCapacity);
-        cachedVis.fill(-1);
+        const cachedKeys = new Int32Array(tileCapacity);
+        cachedKeys.fill(-1);
 
         this.chunks.push({
           chunkCol: cc,
@@ -529,7 +663,7 @@ export class WorldRenderer {
           maxY,
           context,
           instances,
-          cachedVis,
+          cachedKeys,
           isEmpty: true,
         });
       }
@@ -552,9 +686,11 @@ export class WorldRenderer {
       for (let row = chunk.startRow; row < chunk.endRow; row++) {
         const rowBase = row * map.width;
         for (let col = chunk.startCol; col < chunk.endCol; col++) {
-          const vis = humanVis[rowBase + col] ?? Visibility.Unknown;
-          if (chunk.cachedVis[cursor] !== vis) {
-            chunk.cachedVis[cursor] = vis;
+          const idx = rowBase + col;
+          const vis = this.tileVisibility(humanVis, idx);
+          const key = encodeTileChunkKey(vis, map.tiles[idx]);
+          if (chunk.cachedKeys[cursor] !== key) {
+            chunk.cachedKeys[cursor] = key;
             dirty = true;
           }
           cursor++;
@@ -580,7 +716,7 @@ export class WorldRenderer {
       const rowBase = row * map.width;
       for (let col = chunk.startCol; col < chunk.endCol; col++) {
         const idx = rowBase + col;
-        const vis = humanVis[idx] ?? Visibility.Unknown;
+        const vis = this.tileVisibility(humanVis, idx);
         if (vis === Visibility.Unknown) continue;
 
         const tile = map.tiles[idx];
@@ -600,8 +736,8 @@ export class WorldRenderer {
             alpha: dimmed ? HEX_GRID_LINE_ALPHA * 0.65 : HEX_GRID_LINE_ALPHA,
           });
 
-        if (tile.relief !== 'flat' || tile.vegetation !== 'none') {
-          drawReliefAndVegetation(ctx, x, y, tile.relief, tile.vegetation, dimmed);
+        if (tile.relief !== 'flat' || tile.vegetation !== 'none' || tile.improvement !== null) {
+          drawTileFeatures(ctx, x, y, tile.relief, tile.vegetation, tile.improvement, dimmed);
         }
 
         drawnCount++;
@@ -614,7 +750,7 @@ export class WorldRenderer {
   private syncBorders(map: GameMap, humanVis: readonly Visibility[]): void {
     const ownedParts: string[] = [];
     for (let idx = 0; idx < map.tiles.length; idx++) {
-      const vis = humanVis[idx] ?? Visibility.Unknown;
+      const vis = this.tileVisibility(humanVis, idx);
       if (vis === Visibility.Unknown) continue;
       const owner = map.tiles[idx]?.owner ?? null;
       if (owner !== null) {
@@ -632,7 +768,7 @@ export class WorldRenderer {
       const rowBase = row * map.width;
       for (let col = 0; col < map.width; col++) {
         const idx = rowBase + col;
-        const vis = humanVis[idx] ?? Visibility.Unknown;
+        const vis = this.tileVisibility(humanVis, idx);
         if (vis === Visibility.Unknown) continue;
 
         const owner = map.tiles[idx]?.owner ?? null;
@@ -673,10 +809,11 @@ export class WorldRenderer {
   }
 
   private syncCities(state: GameState, humanVis: readonly Visibility[]): void {
-    const activeIds = new Set<number>();
+    const activeIds = new Set<CityId>();
+    const selectedCityId = this.overlayData.selectedCityOverlay?.cityId ?? null;
 
     for (const city of state.cities) {
-      const vis = humanVis[city.tile] ?? Visibility.Unknown;
+      const vis = this.tileVisibility(humanVis, city.tile);
       if (vis === Visibility.Unknown) continue;
       activeIds.add(city.id);
 
@@ -687,14 +824,16 @@ export class WorldRenderer {
       }
 
       const pos = tileIndexCenter(state.map, city.tile);
+      visual.owner = city.owner;
       visual.tile = city.tile;
       visual.baseX = pos.x;
       visual.baseY = pos.y;
 
-      const sig = `${city.owner}:${city.name}:${vis}:${city.tile}`;
+      const isSelected = city.id === selectedCityId;
+      const sig = `${city.owner}:${city.name}:${city.population}:${vis}:${city.tile}:${isSelected ? 1 : 0}`;
       if (visual.lastSignature !== sig) {
         visual.lastSignature = sig;
-        this.styleCityVisual(visual, city, vis === Visibility.Explored);
+        this.styleCityVisual(visual, city, vis === Visibility.Explored, isSelected);
       }
     }
 
@@ -722,7 +861,7 @@ export class WorldRenderer {
 
       const banner = new Graphics();
       const text = new Text({
-        text: city.name,
+        text: `${city.name} · ${city.population}`,
         style: {
           fontFamily: "system-ui, 'Segoe UI', sans-serif",
           fontSize: 13,
@@ -741,52 +880,99 @@ export class WorldRenderer {
 
     return {
       cityId: city.id,
+      owner: city.owner,
       tile: city.tile,
       baseX: pos.x,
       baseY: pos.y,
+      bannerWidth: 60,
+      bannerHeight: 22,
       copies,
       lastSignature: '',
     };
   }
 
-  private styleCityVisual(visual: CityVisual, city: City, dimmed: boolean): void {
+  private styleCityVisual(
+    visual: CityVisual,
+    city: City,
+    dimmed: boolean,
+    isSelected: boolean,
+  ): void {
     const scheme = getPlayerColors(city.owner);
     const fillColor = maybeDim(scheme.fill, dimmed);
-    const borderColor = maybeDim(scheme.border, dimmed);
+    const borderColor = isSelected
+      ? OVERLAY_COLORS.selectedStroke
+      : maybeDim(scheme.border, dimmed);
+    const labelText = `${city.name} · ${city.population}`;
 
     for (const copy of visual.copies) {
       copy.marker.clear();
       copy.marker
         .regularPoly(0, 0, HEX_SIZE * 0.56, 6, Math.PI / 6)
         .fill({ color: 0x10141c, alpha: 0.92 })
-        .stroke({ color: borderColor, width: 2.2 });
+        .stroke({ color: borderColor, width: isSelected ? 2.6 : 2.2 });
       copy.marker
         .rect(-6.5, -6.5, 13, 13)
         .fill({ color: fillColor })
         .stroke({ color: 0xf4f6fa, width: 1.3, alpha: dimmed ? 0.6 : 0.9 });
 
-      copy.text.text = city.name;
-      copy.text.alpha = dimmed ? 0.8 : 1;
+      copy.text.text = labelText;
+      copy.text.alpha = dimmed ? 0.82 : 1;
 
-      const padX = 8;
-      const padY = 3;
-      const w = Math.max(44, copy.text.width + padX * 2);
+      const padX = 9;
+      const padY = 3.5;
+      const w = Math.max(48, copy.text.width + padX * 2);
       const h = copy.text.height + padY * 2;
+      visual.bannerWidth = w;
+      visual.bannerHeight = h;
+
       copy.banner.clear();
       copy.banner
         .roundRect(-w / 2, -h / 2, w, h, 4)
-        .fill({ color: OVERLAY_COLORS.cityBannerFill, alpha: 0.88 })
-        .stroke({ color: borderColor, width: 1.5, alpha: dimmed ? 0.65 : 0.95 });
+        .fill({ color: OVERLAY_COLORS.cityBannerFill, alpha: 0.9 })
+        .stroke({
+          color: borderColor,
+          width: isSelected ? 2.1 : 1.5,
+          alpha: dimmed ? 0.65 : 0.96,
+        });
     }
   }
 
+  private getCityLabelInvScale(): number {
+    return Math.min(2.35, Math.max(0.72, 1 / Math.pow(this.zoom, 0.58)));
+  }
+
   private updateCityLabelScales(): void {
-    const invScale = Math.min(2.35, Math.max(0.72, 1 / Math.pow(this.zoom, 0.58)));
+    const invScale = this.getCityLabelInvScale();
     for (const visual of this.cityVisuals.values()) {
       for (const copy of visual.copies) {
         copy.labelRoot.scale.set(invScale);
       }
     }
+  }
+
+  private hitTestOwnCityBanner(localX: number, localY: number): CityId | null {
+    if (!this.initialized || this.disposed) return null;
+    const vw = this.app.screen.width;
+    const vh = this.app.screen.height;
+    const invScale = this.getCityLabelInvScale();
+
+    for (const visual of this.cityVisuals.values()) {
+      if (visual.owner !== 0) continue;
+      const halfW = (visual.bannerWidth * invScale * this.zoom) * 0.5 + 4;
+      const halfH = (visual.bannerHeight * invScale * this.zoom) * 0.5 + 4;
+      const bannerWorldY = visual.baseY - HEX_SIZE * 0.78;
+      const screenY = vh * 0.5 + (bannerWorldY - this.cameraY) * this.zoom;
+      if (Math.abs(localY - screenY) > halfH) continue;
+
+      for (const k of WRAP_COPIES) {
+        const worldX = visual.baseX + k * this.wrapWidth;
+        const screenX = vw * 0.5 + (worldX - this.cameraX) * this.zoom;
+        if (Math.abs(localX - screenX) <= halfW) {
+          return visual.cityId;
+        }
+      }
+    }
+    return null;
   }
 
   private clearUnitVisuals(): void {
@@ -799,12 +985,11 @@ export class WorldRenderer {
     this.unitsLayer.removeChildren();
   }
 
-  private syncUnits(state: GameState): void {
-    const humanVis = state.players[0]?.visibility ?? [];
+  private syncUnits(state: GameState, humanVis: readonly Visibility[]): void {
     const stacks = new Map<TileIndex, Unit[]>();
 
     for (const unit of state.units) {
-      if (unit.owner !== 0 && humanVis[unit.tile] !== Visibility.Visible) {
+      if (unit.owner !== 0 && this.tileVisibility(humanVis, unit.tile) !== Visibility.Visible) {
         continue;
       }
       const list = stacks.get(unit.tile);
@@ -826,15 +1011,19 @@ export class WorldRenderer {
 
       const primary =
         stack.find((u) => u.id === selectedId) ??
-        stack.find((u) => u.owner === 0 && u.movesLeft > 0 && !u.skipped) ??
+        stack.find((u) => u.owner === 0 && u.movesLeft > 0 && !u.skipped && u.work === null) ??
         stack[0]!;
       const isSelected = stack.some((u) => u.id === selectedId);
-      const hasReady = primary.owner === 0 ? primary.movesLeft > 0 && !primary.skipped : true;
-      const sig = `${primary.id}:${primary.owner}:${primary.type}:${stack.length}:${isSelected ? 1 : 0}:${hasReady ? 1 : 0}`;
+      const isWorking = primary.work !== null || stack.some((u) => u.work !== null);
+      const hasReady =
+        primary.owner === 0
+          ? primary.movesLeft > 0 && !primary.skipped && primary.work === null
+          : true;
+      const sig = `${primary.id}:${primary.owner}:${primary.type}:${stack.length}:${isSelected ? 1 : 0}:${hasReady ? 1 : 0}:${isWorking ? 1 : 0}`;
 
       if (visual.lastSignature !== sig) {
         visual.lastSignature = sig;
-        this.styleUnitStackVisual(visual, primary, stack.length, isSelected, hasReady);
+        this.styleUnitStackVisual(visual, primary, stack.length, isSelected, hasReady, isWorking);
       }
     }
 
@@ -867,6 +1056,9 @@ export class WorldRenderer {
       });
       symbol.anchor.set(0.5, 0.5);
 
+      const workBadge = new Graphics();
+      workBadge.visible = false;
+
       const countBadge = new Container();
       countBadge.position.set(10.5, 9.5);
       const countBg = new Graphics();
@@ -883,9 +1075,9 @@ export class WorldRenderer {
       countText.anchor.set(0.5, 0.5);
       countBadge.addChild(countBg, countText);
 
-      root.addChild(disc, symbol, countBadge);
+      root.addChild(disc, symbol, workBadge, countBadge);
       this.unitsLayer.addChild(root);
-      copies.push({ root, disc, symbol, countBadge, countBg, countText });
+      copies.push({ root, disc, symbol, workBadge, countBadge, countBg, countText });
     }
 
     return {
@@ -903,18 +1095,24 @@ export class WorldRenderer {
     count: number,
     isSelected: boolean,
     hasReady: boolean,
+    isWorking: boolean,
   ): void {
     const scheme = getPlayerColors(primary.owner);
     const hasCityHere =
       this.currentState?.cities.some((c) => c.tile === visual.tile) ?? false;
     const offsetY = hasCityHere ? 6 : 0;
     const radius = HEX_SIZE * 0.48;
-    const fillColor = hasReady ? scheme.fill : scaleColor(scheme.fill, 0.72);
-    const rimColor = isSelected ? OVERLAY_COLORS.selectedStroke : scheme.border;
+    const fillColor = hasReady || isWorking ? scheme.fill : scaleColor(scheme.fill, 0.72);
+    const rimColor = isSelected
+      ? OVERLAY_COLORS.selectedStroke
+      : isWorking
+        ? OVERLAY_COLORS.workerActiveRing
+        : scheme.border;
 
     for (const copy of visual.copies) {
       copy.disc.position.set(0, offsetY);
       copy.symbol.position.set(0, offsetY);
+      copy.workBadge.position.set(10.5, -9.5 + offsetY);
       copy.countBadge.position.set(10.5, 9.5 + offsetY);
 
       copy.disc.clear();
@@ -924,10 +1122,28 @@ export class WorldRenderer {
       copy.disc
         .circle(0, 0, radius)
         .fill({ color: fillColor })
-        .stroke({ color: rimColor, width: isSelected ? 2.6 : 1.7 });
+        .stroke({ color: rimColor, width: isSelected ? 2.6 : 1.9 });
 
       copy.symbol.text = UNIT_SYMBOLS[primary.type];
       copy.symbol.style.fill = scheme.ink;
+
+      if (isWorking) {
+        copy.workBadge.visible = true;
+        copy.workBadge.clear();
+        copy.workBadge
+          .circle(0, 0, 6.8)
+          .fill({ color: 0x141821 })
+          .stroke({ color: OVERLAY_COLORS.workerActiveRing, width: 1.5 });
+        // Crossed pick/spade geometric glyph showing active construction
+        copy.workBadge
+          .moveTo(-3.1, 3.1)
+          .lineTo(2.4, -2.4)
+          .moveTo(-0.5, -3.4)
+          .lineTo(3.4, 0.5)
+          .stroke({ color: OVERLAY_COLORS.workerGlyph, width: 1.7 });
+      } else {
+        copy.workBadge.visible = false;
+      }
 
       if (count > 1) {
         copy.countBadge.visible = true;
@@ -950,7 +1166,12 @@ export class WorldRenderer {
     const state = this.currentState;
     if (!state) return;
 
-    const { selectedUnitId, reachableTiles, hoveredTile, pathPlan } = this.overlayData;
+    const { selectedUnitId, selectedCityOverlay, reachableTiles, hoveredTile, pathPlan } =
+      this.overlayData;
+
+    if (selectedCityOverlay) {
+      this.drawSelectedCityOverlay(state, selectedCityOverlay);
+    }
 
     for (const tileIdx of reachableTiles) {
       const { x, y } = tileIndexCenter(state.map, tileIdx);
@@ -985,6 +1206,62 @@ export class WorldRenderer {
     }
   }
 
+  private drawSelectedCityOverlay(state: GameState, cityOverlay: CityOverlayData): void {
+    for (const item of cityOverlay.tiles) {
+      const { x, y } = tileIndexCenter(state.map, item.tile);
+      if (item.worked) {
+        const pts = hexPolygonPoints(x, y, HEX_SIZE - 2.4);
+        this.overlayContext
+          .poly(pts)
+          .fill({ color: OVERLAY_COLORS.workedFill, alpha: 0.14 })
+          .stroke({ color: OVERLAY_COLORS.workedStroke, width: 2.3, alpha: 0.92 });
+      } else {
+        const pts = hexPolygonPoints(x, y, HEX_SIZE - 3.0);
+        this.overlayContext
+          .poly(pts)
+          .stroke({ color: OVERLAY_COLORS.workableStroke, width: 1.4, alpha: 0.52 });
+      }
+
+      const foodCount = Math.min(6, Math.max(0, item.yield.food));
+      const prodCount = Math.min(6, Math.max(0, item.yield.production));
+      const totalPips = foodCount + prodCount;
+      if (totalPips <= 0) continue;
+
+      const step = 7.4;
+      const groupGap = foodCount > 0 && prodCount > 0 ? 3.2 : 0;
+      const contentWidth = (totalPips - 1) * step + groupGap;
+      const pillW = contentWidth + 13;
+      const pillH = 12.5;
+      const pillY = item.tile === cityOverlay.cityTile ? y + 15 : y + 10.5;
+
+      this.overlayContext
+        .roundRect(x - pillW * 0.5, pillY - pillH * 0.5, pillW, pillH, 6)
+        .fill({ color: OVERLAY_COLORS.yieldPillFill, alpha: item.worked ? 0.9 : 0.72 })
+        .stroke({
+          color: item.worked ? OVERLAY_COLORS.workedStroke : OVERLAY_COLORS.workableStroke,
+          width: 1,
+          alpha: item.worked ? 0.85 : 0.45,
+        });
+
+      let cursorX = x - contentWidth * 0.5;
+      for (let f = 0; f < foodCount; f++) {
+        this.overlayContext
+          .circle(cursorX, pillY, 2.8)
+          .fill({ color: OVERLAY_COLORS.yieldFoodPip, alpha: item.worked ? 1 : 0.82 });
+        cursorX += step;
+      }
+      if (groupGap > 0) {
+        cursorX += groupGap;
+      }
+      for (let p = 0; p < prodCount; p++) {
+        this.overlayContext
+          .regularPoly(cursorX, pillY, 3.4, 4)
+          .fill({ color: OVERLAY_COLORS.yieldProdPip, alpha: item.worked ? 1 : 0.82 });
+        cursorX += step;
+      }
+    }
+  }
+
   private hideAllTurnBadges(): void {
     for (const pool of this.turnBadgePools) {
       for (const item of pool) {
@@ -1006,7 +1283,7 @@ export class WorldRenderer {
         text: '',
         style: {
           fontFamily: "system-ui, 'Segoe UI', sans-serif",
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: '700',
           fill: OVERLAY_COLORS.turnBadgeText,
         },
@@ -1057,18 +1334,19 @@ export class WorldRenderer {
       const isTurnEnd = stepIdx === plan.tiles.length - 1 || turnHere !== nextTurn;
 
       if (isTurnEnd) {
-        const label = String(turnHere);
+        const label = formatPathTurnMarker(turnHere);
         for (let copyIdx = 0; copyIdx < WRAP_COPIES.length; copyIdx++) {
           const badge = this.getOrCreateTurnBadge(copyIdx, badgeIdx);
           badge.group.visible = true;
           badge.group.position.set(node.x, node.y);
           badge.text.text = label;
-          const radius = label.length > 1 ? 10.5 : 8.8;
+          const w = Math.max(34, badge.text.width + 10);
+          const h = 16;
           badge.bg.clear();
           badge.bg
-            .circle(0, 0, radius)
+            .roundRect(-w * 0.5, -h * 0.5, w, h, 8)
             .fill({ color: OVERLAY_COLORS.turnBadgeFill, alpha: 0.95 })
-            .stroke({ color: OVERLAY_COLORS.turnBadgeStroke, width: 1.8 });
+            .stroke({ color: OVERLAY_COLORS.turnBadgeStroke, width: 1.6 });
         }
         badgeIdx++;
       } else {
@@ -1234,6 +1512,18 @@ export class WorldRenderer {
     }
 
     if (!wasDragging) {
+      if (button === 0 && this.callbacks.onClickCityBanner) {
+        const rect = this.app.canvas.getBoundingClientRect();
+        const hitCityId = this.hitTestOwnCityBanner(
+          event.clientX - rect.left,
+          event.clientY - rect.top,
+        );
+        if (hitCityId !== null) {
+          this.callbacks.onClickCityBanner(hitCityId);
+          return;
+        }
+      }
+
       const tile = this.screenToTile(event.clientX, event.clientY);
       if (tile !== null) {
         if (button === 0) {
