@@ -1,7 +1,7 @@
 import type { CityId, Command, GameState, ProductionItem, TileIndex, Unit } from '../contract';
-import { distance, tilesInRange } from '../hex';
+import { distance, neighbors, tilesInRange } from '../hex';
 import { cityReport, workOptions } from '../cities';
-import { findPath, reachableTiles } from '../pathfinding';
+import { findPath } from '../pathfinding';
 import { AI_RULES } from '../rules/ai';
 import { CITY_RULES } from '../rules/cities';
 import { IMPROVEMENT_RULES } from '../rules/works';
@@ -9,25 +9,30 @@ import { landYield } from '../rules/yields';
 import { tileMoveCost } from '../rules/terrain';
 import { UNIT_RULES } from '../rules/units';
 
-function unseenNear(state: GameState, playerId: number, tile: TileIndex, radius: number): number {
-  const player = state.players[playerId];
-  if (player === undefined) return 0;
-  return tilesInRange({ width: state.map.width, height: state.map.height }, tile, radius)
-    .filter((index) => player.visibility[index] === 0).length;
-}
-
 function chooseScoutOrder(state: GameState, unit: Unit): Command {
-  const candidates = reachableTiles(state, unit).filter((tile) => tile !== unit.tile);
-  let best: { tile: number; score: number } | null = null;
-  for (const tile of candidates) {
-    const newSight = unseenNear(state, unit.owner, tile, 3);
-    const frontier = unseenNear(state, unit.owner, tile, 1);
-    const score = newSight + frontier * 3;
-    if (best === null || score > best.score || (score === best.score && tile < best.tile)) best = { tile, score };
+  const player = state.players[unit.owner];
+  if (player === undefined) return { type: 'SkipUnit', unitId: unit.id };
+  const grid = { width: state.map.width, height: state.map.height };
+  const frontiers = player.visibility
+    .map((visibility, tile) => ({ visibility, tile }))
+    .filter(({ visibility, tile }) => visibility > 0 && tile !== unit.tile
+      && neighbors(grid, tile).some((neighbor) => player.visibility[neighbor] === 0))
+    .map(({ tile }) => tile)
+    .sort((a, b) => distance(grid, unit.tile, a) - distance(grid, unit.tile, b) || a - b)
+    .slice(0, AI_RULES.scoutFrontierCandidates);
+
+  let best: { tile: TileIndex; turns: number; steps: number } | null = null;
+  for (const tile of frontiers) {
+    const plan = findPath(state, unit, tile);
+    if (plan === null) continue;
+    const candidate = { tile, turns: plan.turns, steps: plan.tiles.length };
+    if (best === null || candidate.turns < best.turns
+      || candidate.turns === best.turns && (candidate.steps < best.steps
+        || candidate.steps === best.steps && candidate.tile < best.tile)) best = candidate;
   }
-  return best !== null && best.score > 0
-    ? { type: 'MoveUnit', unitId: unit.id, to: best.tile }
-    : { type: 'SkipUnit', unitId: unit.id };
+  return best === null
+    ? { type: 'SkipUnit', unitId: unit.id }
+    : { type: 'MoveUnit', unitId: unit.id, to: best.tile };
 }
 
 function settlementScore(state: GameState, playerId: number, tile: TileIndex): number {

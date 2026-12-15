@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cityReport, newCityFields } from '../cities';
 import type { GameState } from '../contract';
 import { neighbors } from '../hex';
+import { findPath } from '../pathfinding';
 import { makeState } from '../test-utils';
 import { chooseAiCityCommand, chooseAiCommand } from './basic';
 
@@ -62,6 +63,20 @@ describe('F2 AI decisions', () => {
     const settler = state.units[0];
     if (settler === undefined) throw new Error('Missing fixture settler');
     expect(chooseAiCommand(state, settler)).toEqual({ type: 'FoundCity', unitId: settler.id });
+  });
+
+  it('sends the scout to a known frontier beyond its immediate movement range', () => {
+    const state = makeState({ width: 21, height: 7, units: [{ id: 1, type: 'scout', tile: 3 * 21 + 3 }] });
+    const scout = state.units[0];
+    if (scout === undefined) throw new Error('Missing fixture scout');
+    const unknown = state.players[0]?.visibility;
+    if (unknown === undefined) throw new Error('Missing fixture visibility');
+    unknown[3 * 21 + 13] = 0;
+
+    const command = chooseAiCommand(state, scout);
+    expect(command).toMatchObject({ type: 'MoveUnit', unitId: scout.id });
+    if (command.type !== 'MoveUnit') return;
+    expect(findPath(state, scout, command.to)?.turns).toBeGreaterThan(1);
   });
 
   it('sends a worker to improve a city tile, clearing vegetation first', () => {

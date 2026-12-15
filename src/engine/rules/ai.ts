@@ -13,7 +13,7 @@ export const AI_RULES = {
   workersPerCity: 0.5,
   /** The AI keeps one militia per city. */
   militiaPerCity: 1,
-  /** Near, visible frontier tiles checked for long exploration routes. */
+  /** Nearest known frontier tiles checked for long exploration routes. */
   scoutFrontierCandidates: 32,
   /** Relative weights for a city's surrounding known land when choosing a settlement site. */
   siteYieldWeights: { food: 1, production: 1 },
