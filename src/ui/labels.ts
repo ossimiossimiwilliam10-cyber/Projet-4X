@@ -1,15 +1,21 @@
 import {
   Visibility,
+  type Building,
+  type CityFocus,
+  type CityReport,
   type Command,
   type GameEvent,
   type GameState,
+  type Improvement,
   type LoadResult,
   type MapSize,
+  type ProductionItem,
   type RefusalReason,
   type Relief,
   type Terrain,
   type UnitType,
   type Vegetation,
+  type Work,
 } from '../engine/contract';
 
 export const UNIT_TYPE_LABELS: Record<UnitType, string> = {
@@ -25,6 +31,33 @@ export const UNIT_SYMBOLS: Record<UnitType, string> = {
   militia: 'M',
   workers: 'O',
 };
+
+export const BUILDING_LABELS: Record<Building, string> = {
+  granary: 'Grenier',
+  workshop: 'Atelier',
+};
+
+export const IMPROVEMENT_LABELS: Record<Improvement, string> = {
+  farm: 'Ferme',
+  mine: 'Mine',
+};
+
+export const WORK_LABELS: Record<Work, string> = {
+  farm: 'Ferme',
+  mine: 'Mine',
+  clear: 'Défrichage',
+};
+
+export const CITY_FOCUS_LABELS: Record<CityFocus, string> = {
+  balanced: 'Équilibre',
+  food: 'Nourriture',
+  production: 'Production',
+};
+
+export const YIELD_LABELS = {
+  food: 'Nourriture',
+  production: 'Production',
+} as const;
 
 export const TERRAIN_LABELS: Record<Terrain, string> = {
   ocean: 'Océan',
@@ -95,7 +128,29 @@ export function formatLoadError(result: Exclude<LoadResult, { ok: true }>): stri
   return DEFAULT_LOAD_ERROR_MESSAGE;
 }
 
-export function formatLegalCommandLabel(command: Command): string {
+export function formatProductionItemLabel(item: ProductionItem): string {
+  return item.kind === 'unit'
+    ? UNIT_TYPE_LABELS[item.unitType]
+    : BUILDING_LABELS[item.building];
+}
+
+export function formatWorkActionLabel(work: Work, turns?: number): string {
+  const base =
+    work === 'farm'
+      ? 'Bâtir une ferme'
+      : work === 'mine'
+        ? 'Creuser une mine'
+        : 'Défricher';
+  if (turns === undefined) return base;
+  return `${base} (${turns} ${turns > 1 ? 'tours' : 'tour'})`;
+}
+
+export function formatWorkInProgress(work: Work, turnsLeft: number): string {
+  const rest = turnsLeft > 1 ? `${turnsLeft} tours restants` : `${turnsLeft} tour restant`;
+  return `${WORK_LABELS[work]} en cours — ${rest}`;
+}
+
+export function formatLegalCommandLabel(command: Command, workTurns?: number): string {
   switch (command.type) {
     case 'FoundCity':
       return 'Fonder une ville';
@@ -106,7 +161,7 @@ export function formatLegalCommandLabel(command: Command): string {
     case 'MoveUnit':
       return 'Déplacer';
     case 'StartWork':
-      return command.work === 'farm' ? 'Bâtir une ferme' : command.work === 'mine' ? 'Creuser une mine' : 'Défricher';
+      return formatWorkActionLabel(command.work, workTurns);
     case 'SetProduction':
       return 'Choisir la production';
     case 'SetCityFocus':
@@ -130,6 +185,67 @@ export function formatLegalCommandShortcut(command: Command): string | null {
   }
 }
 
+/**
+ * Formats arrival time from the contract's 1-based turn index (1 = this turn, 2 = next turn…).
+ */
+export function formatPathArrival(contractTurns: number): string {
+  if (contractTurns <= 1) return 'arrivée ce tour-ci';
+  if (contractTurns === 2) return 'arrivée au prochain tour';
+  return `arrivée dans ${contractTurns - 1} tours`;
+}
+
+/**
+ * Compact badge text drawn on end-of-turn markers along a planned path, matching `formatPathArrival`.
+ */
+export function formatPathTurnMarker(contractTurn: number): string {
+  if (contractTurn <= 1) return 'ce tour';
+  if (contractTurn === 2) return 'prochain';
+  return `dans ${contractTurn - 1} t.`;
+}
+
+export function formatAwaitingSummary(unitCount: number, cityCount: number): string {
+  if (unitCount <= 0 && cityCount <= 0) {
+    return 'Aucun ordre en attente';
+  }
+  if (unitCount > 0 && cityCount <= 0) {
+    return unitCount === 1
+      ? '1 unité attend un ordre'
+      : `${unitCount} unités attendent un ordre`;
+  }
+  if (unitCount <= 0 && cityCount > 0) {
+    return cityCount === 1
+      ? '1 ville attend un ordre'
+      : `${cityCount} villes attendent un ordre`;
+  }
+  const unitsPart = unitCount === 1 ? '1 unité' : `${unitCount} unités`;
+  const citiesPart = cityCount === 1 ? '1 ville' : `${cityCount} villes`;
+  return `${unitsPart} et ${citiesPart} attendent un ordre`;
+}
+
+export function formatCityGrowthStatus(
+  report: Pick<CityReport, 'turnsToGrow' | 'turnsToStarve'>,
+): string {
+  if (report.turnsToGrow !== null) {
+    return report.turnsToGrow === 1
+      ? 'grandit dans 1 tour'
+      : `grandit dans ${report.turnsToGrow} tours`;
+  }
+  if (report.turnsToStarve !== null) {
+    return report.turnsToStarve === 1
+      ? 'famine dans 1 tour'
+      : `famine dans ${report.turnsToStarve} tours`;
+  }
+  return 'stagne';
+}
+
+export const CITY_BLOCKED_POPULATION_LABEL = 'en attente : il faut un habitant de plus';
+
+function formatWorkCompletedSentence(work: Work): string {
+  if (work === 'farm') return 'Ferme terminée.';
+  if (work === 'mine') return 'Mine terminée.';
+  return 'Défrichage terminé.';
+}
+
 export type MessageTone = 'info' | 'success' | 'warning';
 
 export interface FeedDraft {
@@ -148,6 +264,7 @@ export function formatGameEvents(
   const humanVis = state.players[0]?.visibility ?? [];
   const drafts: FeedDraft[] = [];
   const reportedAiMoves = new Set<string>();
+  const humanExpansions: number[] = [];
 
   for (const event of events) {
     switch (event.type) {
@@ -208,9 +325,101 @@ export function formatGameEvents(
         break;
       }
 
+      case 'CityGrew': {
+        const city = state.cities.find((c) => c.id === event.cityId);
+        if (!city) break;
+        const noun = event.population > 1 ? 'habitants' : 'habitant';
+        if (event.player === 0) {
+          drafts.push({
+            tone: 'success',
+            text: `${city.name} compte maintenant ${event.population} ${noun}.`,
+          });
+        } else if (humanVis[city.tile] === Visibility.Visible) {
+          drafts.push({
+            tone: 'info',
+            text: `${city.name} compte maintenant ${event.population} ${noun}.`,
+          });
+        }
+        break;
+      }
+
+      case 'CityStarved': {
+        const city = state.cities.find((c) => c.id === event.cityId);
+        if (!city) break;
+        const noun = event.population > 1 ? 'habitants' : 'habitant';
+        if (event.player === 0) {
+          drafts.push({
+            tone: 'warning',
+            text: `Famine à ${city.name} : il reste ${event.population} ${noun}.`,
+          });
+        } else if (humanVis[city.tile] === Visibility.Visible) {
+          drafts.push({
+            tone: 'info',
+            text: `Famine à ${city.name}.`,
+          });
+        }
+        break;
+      }
+
+      case 'ProductionCompleted': {
+        const city = state.cities.find((c) => c.id === event.cityId);
+        if (!city) break;
+        const itemLabel = formatProductionItemLabel(event.item);
+        if (event.player === 0) {
+          drafts.push({
+            tone: 'success',
+            text: `${city.name} a terminé : ${itemLabel}.`,
+          });
+        } else if (humanVis[city.tile] === Visibility.Visible && event.item.kind === 'unit') {
+          drafts.push({
+            tone: 'info',
+            text: `${city.name} a terminé : ${itemLabel}.`,
+          });
+        }
+        break;
+      }
+
+      case 'TerritoryExpanded': {
+        if (event.player === 0) {
+          humanExpansions.push(event.cityId);
+        }
+        break;
+      }
+
+      case 'WorkCompleted': {
+        const sentence = formatWorkCompletedSentence(event.work);
+        if (event.player === 0) {
+          drafts.push({
+            tone: 'success',
+            text: sentence,
+          });
+        } else if (humanVis[event.tile] === Visibility.Visible) {
+          const ownerName = state.players[event.player]?.peopleName ?? 'Peuple étranger';
+          drafts.push({
+            tone: 'info',
+            text: `${ownerName} : ${sentence}`,
+          });
+        }
+        break;
+      }
+
       case 'UnitSkipped':
         break;
     }
+  }
+
+  if (humanExpansions.length === 1) {
+    const city = state.cities.find((c) => c.id === humanExpansions[0]);
+    const cityName = city?.name ?? 'votre ville';
+    drafts.push({
+      tone: 'info',
+      text: `Le territoire de ${cityName} s'étend.`,
+    });
+  } else if (humanExpansions.length > 1) {
+    drafts.push({
+      tone: 'info',
+      text: `Votre territoire s'étend (+${humanExpansions.length} cases).`,
+    });
   }
 
   return drafts;
@@ -236,9 +445,6 @@ export const UI_LABELS = {
   closeMenuButton: 'Fermer',
   turnPrefix: 'Tour',
   movementLabel: 'Mouvement',
-  awaitingOrdersSingular: '1 unité attend un ordre',
-  awaitingOrdersPlural: (count: number) => `${count} unités attendent un ordre`,
-  allOrdersGiven: 'Toutes les unités ont reçu un ordre',
   multiTurnHeading: 'Trajet programmé',
   skippedThisTurn: 'En attente ce tour',
   unknownTile: 'Terre inconnue',

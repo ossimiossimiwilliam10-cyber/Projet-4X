@@ -1,10 +1,11 @@
 import { getPlayerColors } from '../render/palette';
-import { UI_LABELS } from './labels';
+import { formatAwaitingSummary, UI_LABELS } from './labels';
 
 export interface TopBarProps {
   turn: number;
   peopleName: string;
-  awaitingOrdersCount: number;
+  awaitingUnitsCount: number;
+  awaitingCitiesCount: number;
   onSelectNextAwaiting(): void;
   onEndTurn(): void;
   onToggleMenu(): void;
@@ -13,18 +14,15 @@ export interface TopBarProps {
 export default function TopBar({
   turn,
   peopleName,
-  awaitingOrdersCount,
+  awaitingUnitsCount,
+  awaitingCitiesCount,
   onSelectNextAwaiting,
   onEndTurn,
   onToggleMenu,
 }: TopBarProps) {
   const playerColor = getPlayerColors(0).css;
-  const awaitingText =
-    awaitingOrdersCount === 0
-      ? UI_LABELS.allOrdersGiven
-      : awaitingOrdersCount === 1
-        ? UI_LABELS.awaitingOrdersSingular
-        : UI_LABELS.awaitingOrdersPlural(awaitingOrdersCount);
+  const totalAwaiting = awaitingUnitsCount + awaitingCitiesCount;
+  const awaitingText = formatAwaitingSummary(awaitingUnitsCount, awaitingCitiesCount);
 
   return (
     <header className="top-bar" aria-label="État de la partie">
@@ -54,12 +52,12 @@ export default function TopBar({
       </div>
 
       <div className="top-bar-right">
-        {awaitingOrdersCount > 0 ? (
+        {totalAwaiting > 0 ? (
           <button
             type="button"
             className="awaiting-pill awaiting-pill-btn"
             onClick={onSelectNextAwaiting}
-            title="Unité suivante (Tab)"
+            title="Ordre suivant (Tab)"
           >
             {awaitingText}
           </button>

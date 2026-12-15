@@ -3,6 +3,7 @@ import { engine } from '../app/engine';
 import type { FeedMessage } from '../app/session';
 import {
   Visibility,
+  type CityId,
   type Command,
   type GameState,
   type PathPlan,
@@ -13,6 +14,8 @@ import MapView from '../render/MapView';
 import EventFeed from './EventFeed';
 import GameMenu from './GameMenu';
 import {
+  formatPathArrival,
+  IMPROVEMENT_LABELS,
   RELIEF_LABELS,
   TERRAIN_LABELS,
   UI_LABELS,
@@ -27,14 +30,16 @@ const EMPTY_COMMANDS: readonly Command[] = [];
 export interface GameScreenProps {
   gameState: GameState;
   selectedUnitId: UnitId | null;
+  selectedCityId: CityId | null;
   messages: readonly FeedMessage[];
   hasManualSave: boolean;
   cameraFocusKey: number;
   focusedTile: TileIndex | null;
   tileFocusKey: number;
   onCommand(command: Command): void;
-  onSelectUnit(unitId: UnitId | null): void;
-  onSelectUnitOnTile(tile: TileIndex): void;
+  onSelectCity(cityId: CityId | null): void;
+  onClearSelection(): void;
+  onSelectOnTile(tile: TileIndex): void;
   onSelectNextAwaiting(): void;
   onSaveManual(): Promise<boolean>;
   onLoadManual(): Promise<boolean>;
@@ -46,14 +51,16 @@ export interface GameScreenProps {
 export default function GameScreen({
   gameState,
   selectedUnitId,
+  selectedCityId: _selectedCityId,
   messages,
   hasManualSave,
   cameraFocusKey,
   focusedTile,
   tileFocusKey,
   onCommand,
-  onSelectUnit,
-  onSelectUnitOnTile,
+  onSelectCity: _onSelectCity,
+  onClearSelection,
+  onSelectOnTile,
   onSelectNextAwaiting,
   onSaveManual,
   onLoadManual,
@@ -61,6 +68,8 @@ export default function GameScreen({
   onImportFile,
   onReturnHome,
 }: GameScreenProps) {
+  void _selectedCityId;
+  void _onSelectCity;
   const [hoveredTile, setHoveredTile] = useState<TileIndex | null>(null);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [showFps, setShowFps] = useState<boolean>(false);
@@ -70,6 +79,11 @@ export default function GameScreen({
 
   const awaitingUnits = useMemo(
     () => engine.unitsAwaitingOrders(gameState, 0),
+    [gameState],
+  );
+
+  const awaitingCities = useMemo(
+    () => engine.citiesAwaitingOrders(gameState, 0),
     [gameState],
   );
 
@@ -124,16 +138,18 @@ export default function GameScreen({
     if (tile.vegetation !== 'none') {
       parts.push(VEGETATION_LABELS[tile.vegetation]);
     }
+    if (tile.improvement !== null) {
+      parts.push(IMPROVEMENT_LABELS[tile.improvement]);
+    }
     const city = gameState.cities.find((c) => c.tile === hoveredTile);
     if (city) {
-      parts.push(`Cité : ${city.name}`);
+      parts.push(`${city.name} · ${city.population}`);
     } else if (tile.owner !== null) {
       const ownerName = gameState.players[tile.owner]?.peopleName;
       if (ownerName) parts.push(ownerName);
     }
     if (pathPlan && hoveredTile !== selectedUnit?.tile) {
-      const plural = pathPlan.turns > 1 ? 's' : '';
-      parts.push(`Trajet : ${pathPlan.turns} tour${plural}`);
+      parts.push(formatPathArrival(pathPlan.turns));
     }
     return parts.join(' · ');
   }, [gameState, hoveredTile, humanPlayer, pathPlan, selectedUnit]);
@@ -166,7 +182,7 @@ export default function GameScreen({
         if (menuOpen) {
           setMenuOpen(false);
         } else {
-          onSelectUnit(null);
+          onClearSelection();
         }
         return;
       }
@@ -214,7 +230,7 @@ export default function GameScreen({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [menuOpen, onCommand, onSelectNextAwaiting, onSelectUnit, selectedUnitId]);
+  }, [menuOpen, onClearSelection, onCommand, onSelectNextAwaiting, selectedUnitId]);
 
   const handleMenuSave = () => {
     void onSaveManual().then((saved) => {
@@ -249,7 +265,8 @@ export default function GameScreen({
       <TopBar
         turn={gameState.turn}
         peopleName={peopleName}
-        awaitingOrdersCount={awaitingUnits.length}
+        awaitingUnitsCount={awaitingUnits.length}
+        awaitingCitiesCount={awaitingCities.length}
         onSelectNextAwaiting={onSelectNextAwaiting}
         onEndTurn={() => onCommand({ type: 'EndTurn' })}
         onToggleMenu={() => setMenuOpen((prev) => !prev)}
@@ -267,7 +284,7 @@ export default function GameScreen({
           tileFocusKey={tileFocusKey}
           showFps={showFps}
           onHoverTile={setHoveredTile}
-          onLeftClickTile={onSelectUnitOnTile}
+          onLeftClickTile={onSelectOnTile}
           onRightClickTile={handleRightClickTile}
         />
 
@@ -285,7 +302,7 @@ export default function GameScreen({
         <div className="status-strip">
           {hoveredDescription && <span className="tile-readout">{hoveredDescription}</span>}
           <span className="shortcut-readout">
-            Entrée : Fin du tour · Tab : Unité suiv. · F3 : IPS
+            Entrée : Fin du tour · Tab : Ordre suiv. · F3 : IPS
           </span>
         </div>
       </div>
