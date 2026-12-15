@@ -20,7 +20,7 @@ import { PEOPLES } from './rules/peoples';
 import { tileMoveCost } from './rules/terrain';
 import { unitTypeInfo } from './rules/units';
 import { updatePlayerVisibility } from './fog';
-import { newCityFields } from './cities';
+import { advanceCities, newCityFields } from './cities';
 
 function refusal(reason: RefusalReason): CommandResult {
   return { ok: false, reason };
@@ -187,6 +187,10 @@ function beginPlayerTurn(state: GameState, playerId: PlayerId): { state: GameSta
     }
   });
   const events: GameEvent[] = [];
+  const cities = advanceCities(nextState, playerId);
+  nextState = cities.state;
+  events.push(...cities.events);
+  nextState = updatePlayerVisibility(nextState, playerId);
   const travelling = nextState.units.filter((unit) => unit.owner === playerId && unit.destination !== null).map((unit) => unit.id);
   for (const unitId of travelling) {
     const movement = continueUnitMove(nextState, unitId);
@@ -235,9 +239,10 @@ function endHumanTurn(state: GameState): CommandResult {
   nextState = produce(nextState, (draft) => {
     draft.turn++;
   });
+  events.push({ type: 'TurnStarted', turn: nextState.turn });
   const humanTurn = beginPlayerTurn(nextState, 0);
   nextState = humanTurn.state;
-  events.push({ type: 'TurnStarted', turn: nextState.turn }, ...humanTurn.events);
+  events.push(...humanTurn.events);
   return { ok: true, state: nextState, events };
 }
 

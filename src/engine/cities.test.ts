@@ -225,6 +225,27 @@ describe('city turns (F2)', () => {
     expect(grew.events).toContainEqual({ type: 'CityGrew', player: 0, cityId: 1, population: 2 });
   });
 
+  it('runs the city tick at the start of its owner’s turn through EndTurn', () => {
+    let state = cityFixture();
+    const center = state.cities[0]?.tile ?? 0;
+    owned(state, [center + 1]);
+    for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
+      if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
+    }
+    for (let turn = 0; turn < 7; turn++) {
+      const ended = engine.applyCommand(state, 0, { type: 'EndTurn' });
+      if (!ended.ok) throw new Error(`Unexpected refusal: ${ended.reason}`);
+      state = ended.state;
+    }
+    expect(state.cities[0]?.population).toBe(1);
+    const ended = engine.applyCommand(state, 0, { type: 'EndTurn' });
+    expect(ended.ok).toBe(true);
+    if (!ended.ok) return;
+    expect(ended.state.cities[0]).toMatchObject({ population: 2, foodStored: 1 });
+    expect(ended.events[0]).toEqual({ type: 'TurnStarted', turn: 9 });
+    expect(ended.events).toContainEqual({ type: 'CityGrew', player: 0, cityId: 1, population: 2 });
+  });
+
   it('starves after the reported number of turns, but preserves a one-person city', () => {
     const state = cityFixture({ population: 2, foodStored: 3 });
     const center = state.cities[0]?.tile ?? 0;
