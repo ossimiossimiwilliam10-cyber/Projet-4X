@@ -231,7 +231,8 @@ function runAiTurn(state: GameState, playerId: PlayerId): { state: GameState; ev
     events.push(...result.events);
   }
   while (true) {
-    const unitId = nextState.units.find((unit) => unit.owner === playerId && unit.movesLeft > 0 && !unit.skipped && unit.destination === null)?.id;
+    const unitId = nextState.units.find((unit) => unit.owner === playerId && unit.movesLeft > 0
+      && !unit.skipped && unit.destination === null && unit.work === null)?.id;
     if (unitId === undefined) break;
     const unit = nextState.units.find((candidate) => candidate.id === unitId);
     if (unit === undefined) break;
