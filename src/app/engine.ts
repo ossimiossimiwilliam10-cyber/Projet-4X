@@ -1,5 +1,3 @@
-import type { EngineApi } from '../engine/contract';
-import { doublure } from './doublure';
-
-// Single gateway to the engine: points to the F2 stand-in while Codex completes F2 in src/engine.
-export const engine: EngineApi = doublure;
+// Single gateway to the engine: the rest of the presentation never imports src/engine/index.ts directly.
+// While F1 and F2 were built, this pointed to stand-ins (Antigravity's « doublures »).
+export { engine } from '../engine';
