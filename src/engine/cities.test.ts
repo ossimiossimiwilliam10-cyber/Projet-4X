@@ -7,6 +7,8 @@ import { deserialize, serialize } from './save';
 import { makeState } from './test-utils';
 import { tilesInRange } from './hex';
 import { CITY_RULES } from './rules/cities';
+import { UNIT_RULES } from './rules/units';
+import { CITY_TILE, IMPROVEMENT_YIELD_BONUS } from './rules/yields';
 
 function withCity(state: GameState, tile: number, owner = 0): GameState {
   return { ...state, cities: [...state.cities, { id: state.cities.length + 1, owner, name: 'Essai', tile, founded: 1, ...newCityFields() }] };
@@ -69,13 +71,13 @@ describe('tile yields (F2 tables)', () => {
     expect(tileYield(state, 5)).toEqual({ food: 2, production: 0 });
   });
 
-  it('gives a city its own tile at least 2 food and 1 production, then 1 production more', () => {
+  it('gives a city its own tile at least 2 food and 1 production, then 1 of each more', () => {
     const state = makeState();
     Object.assign(state.map.tiles[10] as object, { terrain: 'desert' });
     Object.assign(state.map.tiles[12] as object, { terrain: 'plains', relief: 'hills' });
-    expect(tileYield(withCity(state, 10), 10)).toEqual({ food: 2, production: 2 });
-    expect(tileYield(withCity(state, 11), 11)).toEqual({ food: 2, production: 2 });
-    expect(tileYield(withCity(state, 12), 12)).toEqual({ food: 2, production: 3 });
+    expect(tileYield(withCity(state, 10), 10)).toEqual({ food: 3, production: 2 });
+    expect(tileYield(withCity(state, 11), 11)).toEqual({ food: 3, production: 2 });
+    expect(tileYield(withCity(state, 12), 12)).toEqual({ food: 3, production: 3 });
     expect(tileYield(state, 12)).toEqual({ food: 1, production: 2 });
   });
 });
@@ -158,16 +160,20 @@ describe('city reports and tile selection (F2)', () => {
     const center = state.cities[0]?.tile ?? 0;
     const nearby = center + 1;
     owned(state, [nearby]);
+    // Expected values come from the tables, so tuning a number does not break this test.
+    const food = tileYield(state, center).food + tileYield(state, nearby).food;
+    const production = tileYield(state, center).production + tileYield(state, nearby).production;
+    const surplus = food - CITY_RULES.foodPerInhabitant;
     const report = cityReport(state, 1);
     expect(report).toMatchObject({
       cityId: 1,
       workedTiles: [center, nearby],
-      foodEaten: 2,
-      foodSurplus: 2,
+      foodEaten: CITY_RULES.foodPerInhabitant,
+      foodSurplus: surplus,
       foodToGrow: CITY_RULES.growth.base,
-      turnsToGrow: 8,
-      productionCost: 25,
-      turnsToComplete: 9,
+      turnsToGrow: Math.ceil(CITY_RULES.growth.base / surplus),
+      productionCost: UNIT_RULES.workers.cost,
+      turnsToComplete: Math.ceil((UNIT_RULES.workers.cost - 8) / production),
       blocked: null,
     });
     expect(cityReport(state, 99)).toBeNull();
@@ -289,13 +295,13 @@ describe('city reports and tile selection (F2)', () => {
     const field = center + 1;
     owned(state, [field]);
     state.units = [{ id: 1, type: 'workers', owner: 0, tile: field, movesLeft: 0, destination: null, skipped: false, work: { work: 'farm', turnsLeft: 1 } }];
-    const before = cityReport(state, 1);
-    expect(before?.yield.food).toBe(4);
+    const before = cityReport(state, 1)?.yield.food ?? 0;
+    expect(before).toBe(tileYield(state, center).food + tileYield(state, field).food);
     const ended = engine.applyCommand(state, 0, { type: 'EndTurn' });
     expect(ended.ok).toBe(true);
     if (!ended.ok) return;
     expect(ended.state.map.tiles[field]?.improvement).toBe('farm');
-    expect(cityReport(ended.state, 1)?.yield.food).toBe(5);
+    expect(cityReport(ended.state, 1)?.yield.food).toBe(before + IMPROVEMENT_YIELD_BONUS.farm.food);
     expect(ended.events[0]).toEqual({ type: 'TurnStarted', turn: 2 });
     expect(ended.events).toContainEqual({ type: 'WorkCompleted', player: 0, unitId: 1, tile: field, work: 'farm' });
   });
@@ -311,18 +317,28 @@ describe('city turns (F2)', () => {
       if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
     }
 
+    const first = cityReport(state, 1);
+    if (first === null || first.turnsToGrow === null || first.turnsToComplete === null) throw new Error('Missing fixture report');
+    const growIn = first.turnsToGrow;
+    const doneIn = first.turnsToComplete;
+    expect(growIn).toBe(Math.ceil(CITY_RULES.growth.base / first.foodSurplus));
+    expect(doneIn).toBe(Math.ceil(UNIT_RULES.workers.cost / first.yield.production));
+    expect(growIn).toBeLessThan(doneIn);
+
     let current = state;
-    for (let turn = 0; turn < 13; turn++) {
+    for (let turn = 0; turn < doneIn; turn++) {
       const report = cityReport(current, 1);
       if (report === null) throw new Error('Missing fixture report');
-      expect(report.turnsToGrow).toBe(turn < 8 ? 8 - turn : null);
-      expect(report.turnsToComplete).toBe(13 - turn);
+      if (turn < growIn) expect(report.turnsToGrow).toBe(growIn - turn);
+      expect(report.turnsToComplete).toBe(doneIn - turn);
       const advanced = advanceCities(current, 0);
       expect(advanced.events.some((event) => event.type === 'CityGrew')).toBe(report.turnsToGrow === 1);
       expect(advanced.events.some((event) => event.type === 'ProductionCompleted')).toBe(report.turnsToComplete === 1);
       current = advanced.state;
     }
-    expect(current.cities[0]).toMatchObject({ population: 2, producing: null, productionStored: 1 });
+    expect(current.cities[0]).toMatchObject({
+      population: 2, producing: null, productionStored: doneIn * first.yield.production - UNIT_RULES.workers.cost,
+    });
   });
 
   it('grows on the reported turn and keeps the remaining food', () => {
@@ -333,13 +349,15 @@ describe('city turns (F2)', () => {
     for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
       if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
     }
-    const turns = cityReport(state, 1)?.turnsToGrow;
-    expect(turns).toBe(8);
+    const report = cityReport(state, 1);
+    const turns = report?.turnsToGrow ?? 0;
+    const surplus = report?.foodSurplus ?? 0;
+    expect(turns).toBe(Math.ceil(CITY_RULES.growth.base / surplus));
     let current = state;
-    for (let turn = 0; turn < (turns ?? 0) - 1; turn++) current = advanceCities(current, 0).state;
+    for (let turn = 0; turn < turns - 1; turn++) current = advanceCities(current, 0).state;
     expect(current.cities[0]?.population).toBe(1);
     const grew = advanceCities(current, 0);
-    expect(grew.state.cities[0]).toMatchObject({ population: 2, foodStored: 1 });
+    expect(grew.state.cities[0]).toMatchObject({ population: 2, foodStored: turns * surplus - CITY_RULES.growth.base });
     expect(grew.events).toContainEqual({ type: 'CityGrew', player: 0, cityId: 1, population: 2 });
   });
 
@@ -350,7 +368,10 @@ describe('city turns (F2)', () => {
     for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
       if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
     }
-    for (let turn = 0; turn < 7; turn++) {
+    const report = cityReport(state, 1);
+    const turns = report?.turnsToGrow ?? 0;
+    const surplus = report?.foodSurplus ?? 0;
+    for (let turn = 0; turn < turns - 1; turn++) {
       const ended = engine.applyCommand(state, 0, { type: 'EndTurn' });
       if (!ended.ok) throw new Error(`Unexpected refusal: ${ended.reason}`);
       state = ended.state;
@@ -359,13 +380,13 @@ describe('city turns (F2)', () => {
     const ended = engine.applyCommand(state, 0, { type: 'EndTurn' });
     expect(ended.ok).toBe(true);
     if (!ended.ok) return;
-    expect(ended.state.cities[0]).toMatchObject({ population: 2, foodStored: 1 });
-    expect(ended.events[0]).toEqual({ type: 'TurnStarted', turn: 9 });
+    expect(ended.state.cities[0]).toMatchObject({ population: 2, foodStored: turns * surplus - CITY_RULES.growth.base });
+    expect(ended.events[0]).toEqual({ type: 'TurnStarted', turn: turns + 1 });
     expect(ended.events).toContainEqual({ type: 'CityGrew', player: 0, cityId: 1, population: 2 });
   });
 
   it('starves after the reported number of turns, but preserves a one-person city', () => {
-    const state = cityFixture({ population: 2, foodStored: 3 });
+    const state = cityFixture({ population: 2 });
     const center = state.cities[0]?.tile ?? 0;
     const barren = center + 1;
     owned(state, [barren]);
@@ -375,6 +396,10 @@ describe('city turns (F2)', () => {
     for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
       if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
     }
+    // A stock equal to one turn's deficit lasts exactly one turn.
+    const deficit = -(cityReport(state, 1)?.foodSurplus ?? 0);
+    expect(deficit).toBeGreaterThan(0);
+    state.cities[0]!.foodStored = deficit;
     expect(cityReport(state, 1)?.turnsToStarve).toBe(2);
     const first = advanceCities(state, 0);
     const second = advanceCities(first.state, 0);
@@ -382,8 +407,10 @@ describe('city turns (F2)', () => {
     expect(second.events).toContainEqual({ type: 'CityStarved', player: 0, cityId: 1, population: 1 });
     const alone = advanceCities(second.state, 0);
     expect(alone.state.cities[0]?.population).toBe(1);
-    expect(alone.state.cities[0]?.foodStored).toBe(0);
+    expect(alone.state.cities[0]?.foodStored).toBeGreaterThanOrEqual(0);
     expect(alone.events.some((event) => event.type === 'CityStarved')).toBe(false);
+    // The city tile alone feeds one inhabitant: a lone city cannot starve.
+    expect(CITY_TILE.minimum.food + CITY_TILE.bonus.food).toBeGreaterThanOrEqual(CITY_RULES.foodPerInhabitant);
   });
 
   it('blocks settlers at one inhabitant, then completes them after the city grows', () => {
@@ -393,11 +420,15 @@ describe('city turns (F2)', () => {
     for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
       if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
     }
-    expect(cityReport(state, 1)).toMatchObject({ blocked: 'NeedsPopulation', turnsToComplete: null });
+    const blocked = cityReport(state, 1);
+    expect(blocked).toMatchObject({ blocked: 'NeedsPopulation', turnsToComplete: null });
+    const growIn = blocked?.turnsToGrow ?? 0;
+    expect(growIn).toBeGreaterThanOrEqual(2);
     let current = advanceCities(state, 0).state;
-    expect(current.cities[0]?.productionStored).toBe(35);
+    expect(current.cities[0]?.productionStored).toBe(UNIT_RULES.settlers.cost);
     expect(current.units).toHaveLength(0);
-    for (let turn = 0; turn < 6; turn++) current = advanceCities(current, 0).state;
+    for (let turn = 0; turn < growIn - 2; turn++) current = advanceCities(current, 0).state;
+    expect(current.units).toHaveLength(0);
     const completed = advanceCities(current, 0);
     expect(completed.state.cities[0]).toMatchObject({ population: 1, producing: null, productionStored: 2 });
     expect(completed.state.units).toHaveLength(1);

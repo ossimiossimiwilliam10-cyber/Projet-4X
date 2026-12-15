@@ -1,6 +1,6 @@
 import type { CityId, Command, GameState, ProductionItem, TileIndex, Unit } from '../contract';
 import { distance, neighbors, tilesInRange } from '../hex';
-import { cityReport, workOptions } from '../cities';
+import { workOptions, workedTilesForCities } from '../cities';
 import { findPath } from '../pathfinding';
 import { AI_RULES } from '../rules/ai';
 import { CITY_RULES } from '../rules/cities';
@@ -97,11 +97,11 @@ function preferredWork(state: GameState, tileIndex: TileIndex): 'farm' | 'mine' 
 function workerTargets(state: GameState, unit: Unit): Array<{ tile: TileIndex; score: number }> {
   const player = state.players[unit.owner];
   if (player === undefined) return [];
+  const allocations = workedTilesForCities(state);
   const worked = new Set<TileIndex>();
   for (const city of state.cities) {
     if (city.owner !== unit.owner) continue;
-    const report = cityReport(state, city.id);
-    for (const tile of report?.workedTiles ?? []) worked.add(tile);
+    for (const tile of allocations[city.id] ?? []) worked.add(tile);
   }
   const reserved = new Set(state.units
     .filter((other) => other.owner === unit.owner && other.id !== unit.id
@@ -131,7 +131,11 @@ function workerTargets(state: GameState, unit: Unit): Array<{ tile: TileIndex; s
 
 function chooseWorkerOrder(state: GameState, unit: Unit): Command {
   let best: { tile: TileIndex; score: number; turns: number; steps: number } | null = null;
-  for (const target of workerTargets(state, unit)) {
+  const grid = { width: state.map.width, height: state.map.height };
+  const nearest = workerTargets(state, unit)
+    .sort((a, b) => distance(grid, unit.tile, a.tile) - distance(grid, unit.tile, b.tile) || b.score - a.score || a.tile - b.tile)
+    .slice(0, AI_RULES.workerTargetCandidates);
+  for (const target of nearest) {
     const plan = findPath(state, unit, target.tile);
     if (plan === null) continue;
     const candidate = { ...target, turns: plan.turns, steps: plan.tiles.length };

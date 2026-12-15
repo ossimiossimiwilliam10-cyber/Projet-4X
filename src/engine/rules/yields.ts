@@ -34,10 +34,13 @@ export const IMPROVEMENT_YIELD_BONUS: Readonly<Record<Improvement, Yield>> = {
   mine: { food: 0, production: 2 },
 };
 
-/** A city's own tile gives at least `minimum`, then `bonus` on top: a city never starts hungry. */
+/**
+ * A city's own tile gives at least `minimum`, then `bonus` on top: a city never starts hungry, and
+ * its first inhabitant brings a surplus (a new city grows in 5 to 8 turns, not 15).
+ */
 export const CITY_TILE: Readonly<{ minimum: Yield; bonus: Yield }> = {
   minimum: { food: 2, production: 1 },
-  bonus: { food: 0, production: 1 },
+  bonus: { food: 1, production: 1 },
 };
 
 /** What a tile gives, its improvement counted, before the city rule. */

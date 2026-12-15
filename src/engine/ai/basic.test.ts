@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AI_RULES } from '../rules/ai';
 import { cityReport, newCityFields } from '../cities';
 import type { GameState } from '../contract';
 import { neighbors } from '../hex';
@@ -38,7 +39,8 @@ describe('F2 AI decisions', () => {
     const staffed = {
       ...state,
       cities: [...state.cities, { ...state.cities[0]!, id: 2, tile: 40 }],
-      units: ['settlers', 'settlers', 'workers', 'workers', 'militia', 'militia'].map((type, index) => ({
+      // Enough settlers on the way to reach the city target, so the city moves on to buildings.
+      units: [...Array<'settlers'>(AI_RULES.settlerCityTarget - 2).fill('settlers'), 'workers', 'workers', 'militia', 'militia'].map((type, index) => ({
         id: index + 1,
         type: type as 'settlers' | 'workers' | 'militia',
         owner: 0,

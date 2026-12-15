@@ -70,53 +70,82 @@ function workableTiles(state: GameState, city: City): TileIndex[] {
   return [city.tile, ...owned];
 }
 
-function workedTilesForCities(state: GameState): Record<number, TileIndex[]> {
+/**
+ * Whether a city should work tile `a` before tile `b`: the better score first, then the larger
+ * total, then more food, then the smaller tile.
+ */
+function worksBefore(city: City, scoreBy: 'food' | 'focus', a: TileIndex, aYield: Yield, b: TileIndex, bYield: Yield): boolean {
+  const aScore = scoreBy === 'food' ? aYield.food : yieldScore(city, aYield);
+  const bScore = scoreBy === 'food' ? bYield.food : yieldScore(city, bYield);
+  if (aScore !== bScore) return aScore > bScore;
+  const aTotal = aYield.food + aYield.production;
+  const bTotal = bYield.food + bYield.production;
+  if (aTotal !== bTotal) return aTotal > bTotal;
+  if (aYield.food !== bYield.food) return aYield.food > bYield.food;
+  return a < b;
+}
+
+/** The sum of the `count` largest values of a list sorted from largest to smallest. */
+function sumOfLargest(sortedFoods: readonly number[], count: number): number {
+  let total = 0;
+  for (let index = 0; index < count && index < sortedFoods.length; index++) total += sortedFoods[index] ?? 0;
+  return total;
+}
+
+/**
+ * The tiles every city works this turn (computed, never stored): its own tile, then one tile per
+ * inhabitant among its workable tiles, oldest city first. A city never chooses a food deficit it
+ * could avoid: each pick follows its focus among the tiles that still let it feed its people, and
+ * when no choice can feed them, it takes the most food it can.
+ */
+export function workedTilesForCities(state: GameState): Record<number, TileIndex[]> {
   const reservations = new Set<TileIndex>();
   const result: Record<number, TileIndex[]> = {};
+  const yields = new Map<TileIndex, Yield>();
+  const yieldOf = (tile: TileIndex): Yield => {
+    const known = yields.get(tile);
+    if (known !== undefined) return known;
+    const computed = tileYield(state, tile);
+    yields.set(tile, computed);
+    return computed;
+  };
   const cities = [...state.cities].sort((a, b) => a.id - b.id);
 
   for (const city of cities) {
     const center = city.tile;
-    const selected: TileIndex[] = [];
-    if (state.map.tiles[center] !== undefined && !reservations.has(center)) {
-      selected.push(center);
-      reservations.add(center);
-    }
-
-    const candidates = workableTiles(state, city)
-      .filter((tile) => tile !== center && !reservations.has(tile));
-    const extraSlots = Math.max(0, Math.floor(city.population));
+    const centerWorked = state.map.tiles[center] !== undefined && !reservations.has(center);
+    if (centerWorked) reservations.add(center);
+    const candidates = workableTiles(state, city).filter((tile) => tile !== center && !reservations.has(tile));
     const foodNeeded = Math.max(0, city.population) * CITY_RULES.foodPerInhabitant;
-    const centerFood = selected.reduce((total, tile) => total + tileYield(state, tile).food, 0);
-    const bestFood = [...candidates]
-      .sort((a, b) => tileYield(state, b).food - tileYield(state, a).food || a - b)
-      .slice(0, extraSlots)
-      .reduce((total, tile) => total + tileYield(state, tile).food, 0);
-    const canAvoidFamine = city.foodStored + centerFood + bestFood >= foodNeeded;
-    let selectedFood = centerFood;
+    let food = centerWorked ? yieldOf(center).food : 0;
+    const extras: TileIndex[] = [];
 
-    for (let slot = 0; slot < extraSlots && candidates.length > 0; slot++) {
-      const prioritizeFood = canAvoidFamine && city.foodStored + selectedFood < foodNeeded;
-      let bestIndex = 0;
-      let bestScore = Number.NEGATIVE_INFINITY;
+    for (let slotsLeft = Math.max(0, Math.floor(city.population)); slotsLeft > 0 && candidates.length > 0; slotsLeft--) {
+      // The most food the other slots could still bring, with or without each candidate.
+      const foods = candidates.map((tile) => yieldOf(tile).food).sort((a, b) => b - a);
+      const bestWith = sumOfLargest(foods, slotsLeft);
+      const bestWithout = sumOfLargest(foods, slotsLeft - 1);
+      const kthFood = foods[slotsLeft - 1] ?? Number.NEGATIVE_INFINITY;
+      const feeds = (tile: TileIndex): boolean => {
+        const own = yieldOf(tile).food;
+        const others = own >= kthFood ? bestWith - own : bestWithout;
+        return food + own + others >= foodNeeded;
+      };
+      const canFeed = food + bestWith >= foodNeeded;
+      let bestIndex = -1;
       for (let index = 0; index < candidates.length; index++) {
         const tile = candidates[index];
-        if (tile === undefined) continue;
-        const tileValue = tileYield(state, tile);
-        const score = prioritizeFood ? tileValue.food : yieldScore(city, tileValue);
-        const bestTile = candidates[bestIndex];
-        if (score > bestScore || (score === bestScore && bestTile !== undefined && tile < bestTile)) {
-          bestIndex = index;
-          bestScore = score;
-        }
+        if (tile === undefined || (canFeed && !feeds(tile))) continue;
+        const best = bestIndex < 0 ? undefined : candidates[bestIndex];
+        if (best === undefined || worksBefore(city, canFeed ? 'focus' : 'food', tile, yieldOf(tile), best, yieldOf(best))) bestIndex = index;
       }
-      const chosen = candidates.splice(bestIndex, 1)[0];
+      const chosen = bestIndex < 0 ? undefined : candidates.splice(bestIndex, 1)[0];
       if (chosen === undefined) break;
-      selected.push(chosen);
+      extras.push(chosen);
       reservations.add(chosen);
-      selectedFood += tileYield(state, chosen).food;
+      food += yieldOf(chosen).food;
     }
-    result[city.id] = selected;
+    result[city.id] = [...(centerWorked ? [center] : []), ...extras.sort((a, b) => a - b)];
   }
   return result;
 }

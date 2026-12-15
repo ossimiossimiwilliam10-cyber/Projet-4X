@@ -1,6 +1,6 @@
 export const AI_RULES = {
-  /** The AI keeps making settlers until it has this many cities. */
-  settlerCityTarget: 3,
+  /** The AI keeps making settlers until it has this many cities (3 left the maps empty). */
+  settlerCityTarget: 6,
   /** A settler may plan a known route up to this many turns long. */
   settlerMaxTurns: 5,
   /** Number of high-quality known sites checked with pathfinding per settler order. */
@@ -11,6 +11,8 @@ export const AI_RULES = {
   minimumSiteYield: 8,
   /** Workers to aim for per city. */
   workersPerCity: 0.5,
+  /** Nearest worked tiles a worker checks with pathfinding before choosing where to work. */
+  workerTargetCandidates: 8,
   /** The AI keeps one militia per city. */
   militiaPerCity: 1,
   /** Nearest known frontier tiles checked for long exploration routes. */
