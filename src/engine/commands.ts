@@ -13,14 +13,15 @@ import type {
   UnitId,
 } from './contract';
 import { Visibility } from './contract';
-import { chooseAiCommand } from './ai/basic';
+import { chooseAiCityCommand, chooseAiCommand } from './ai/basic';
 import { distance, isTileIndex, tilesInRange } from './hex';
 import { findPath, reachableTiles as getReachableTiles } from './pathfinding';
 import { PEOPLES } from './rules/peoples';
 import { tileMoveCost } from './rules/terrain';
 import { unitTypeInfo } from './rules/units';
 import { updatePlayerVisibility } from './fog';
-import { newCityFields } from './cities';
+import { advanceCities, citiesAwaitingOrders, newCityFields, workOptions } from './cities';
+import { advanceWorkerWork } from './workers';
 
 function refusal(reason: RefusalReason): CommandResult {
   return { ok: false, reason };
@@ -30,7 +31,10 @@ function moveUnit(state: GameState, unit: Unit, destination: TileIndex, plan: Re
   if (destination === unit.tile) return { state, events: [] };
   let nextState = produce(state, (draft) => {
     const moving = draft.units.find((candidate) => candidate.id === unit.id);
-    if (moving !== undefined) moving.destination = destination;
+    if (moving !== undefined) {
+      moving.destination = destination;
+      moving.work = null;
+    }
   });
   const movement = continueUnitMove(nextState, unit.id, plan ?? undefined);
   nextState = movement.state;
@@ -147,6 +151,7 @@ function applyOrder(state: GameState, playerId: PlayerId, command: UnitCommand):
       if (waiting !== undefined) {
         waiting.skipped = true;
         waiting.movesLeft = 0;
+        waiting.work = null;
       }
     });
     return { ok: true, state: updatePlayerVisibility(nextState, playerId), events: [{ type: 'UnitSkipped', player: playerId, unitId: unit.id }] };
@@ -165,8 +170,20 @@ function applyOrder(state: GameState, playerId: PlayerId, command: UnitCommand):
   }
 
   if (command.type === 'StartWork') {
-    // F2 skeleton (Claude): Codex writes the works (rules/works.ts) and what they do.
-    return refusal(unitTypeInfo(unit.type).doesWork ? 'BadWorkSite' : 'CannotWork');
+    if (!unitTypeInfo(unit.type).doesWork) return refusal('CannotWork');
+    const tile = state.map.tiles[unit.tile];
+    if (tile?.owner !== playerId) return refusal('NotYourTerritory');
+    const option = workOptions(state, unit.id).find((candidate) => candidate.work === command.work);
+    if (option === undefined) return refusal('BadWorkSite');
+    const nextState = produce(state, (draft) => {
+      const worker = draft.units.find((candidate) => candidate.id === unit.id);
+      if (worker !== undefined) {
+        worker.work = { work: command.work, turnsLeft: option.turns };
+        worker.movesLeft = 0;
+        worker.destination = null;
+      }
+    });
+    return { ok: true, state: updatePlayerVisibility(nextState, playerId), events: [] };
   }
 
   if (!unitTypeInfo(unit.type).foundsCity) return refusal('CannotFoundCity');
@@ -187,6 +204,13 @@ function beginPlayerTurn(state: GameState, playerId: PlayerId): { state: GameSta
     }
   });
   const events: GameEvent[] = [];
+  const work = advanceWorkerWork(nextState, playerId);
+  nextState = work.state;
+  events.push(...work.events);
+  const cities = advanceCities(nextState, playerId);
+  nextState = cities.state;
+  events.push(...cities.events);
+  nextState = updatePlayerVisibility(nextState, playerId);
   const travelling = nextState.units.filter((unit) => unit.owner === playerId && unit.destination !== null).map((unit) => unit.id);
   for (const unitId of travelling) {
     const movement = continueUnitMove(nextState, unitId);
@@ -199,8 +223,16 @@ function beginPlayerTurn(state: GameState, playerId: PlayerId): { state: GameSta
 function runAiTurn(state: GameState, playerId: PlayerId): { state: GameState; events: GameEvent[] } {
   let nextState = state;
   const events: GameEvent[] = [];
+  for (const cityId of citiesAwaitingOrders(nextState, playerId)) {
+    const command = chooseAiCityCommand(nextState, cityId);
+    const result = applyCommand(nextState, playerId, command);
+    if (!result.ok) continue;
+    nextState = result.state;
+    events.push(...result.events);
+  }
   while (true) {
-    const unitId = nextState.units.find((unit) => unit.owner === playerId && unit.movesLeft > 0 && !unit.skipped && unit.destination === null)?.id;
+    const unitId = nextState.units.find((unit) => unit.owner === playerId && unit.movesLeft > 0
+      && !unit.skipped && unit.destination === null && unit.work === null)?.id;
     if (unitId === undefined) break;
     const unit = nextState.units.find((candidate) => candidate.id === unitId);
     if (unit === undefined) break;
@@ -235,9 +267,10 @@ function endHumanTurn(state: GameState): CommandResult {
   nextState = produce(nextState, (draft) => {
     draft.turn++;
   });
+  events.push({ type: 'TurnStarted', turn: nextState.turn });
   const humanTurn = beginPlayerTurn(nextState, 0);
   nextState = humanTurn.state;
-  events.push({ type: 'TurnStarted', turn: nextState.turn }, ...humanTurn.events);
+  events.push(...humanTurn.events);
   return { ok: true, state: nextState, events };
 }
 
@@ -263,6 +296,7 @@ export function legalCommands(state: GameState, unitId: UnitId): Command[] {
   if (unit === undefined || unit.movesLeft <= 0 || unit.skipped || unit.destination !== null) return [];
   const commands: Command[] = [];
   if (unitTypeInfo(unit.type).foundsCity && canFoundAt(state, unit) === null) commands.push({ type: 'FoundCity', unitId });
+  commands.push(...workOptions(state, unitId).map((option) => ({ type: 'StartWork' as const, unitId, work: option.work })));
   commands.push({ type: 'SkipUnit', unitId });
   return commands;
 }
