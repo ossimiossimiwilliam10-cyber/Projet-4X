@@ -177,15 +177,15 @@ export function cityReport(state: GameState, cityId: CityId): CityReport | null 
   const yieldValue = cityYield(state, city, worked);
   const foodEaten = city.population * CITY_RULES.foodPerInhabitant;
   const foodSurplus = yieldValue.food - foodEaten;
-  const growthCost = foodForGrowth(city.population);
-  const foodToGrow = Math.max(0, growthCost - city.foodStored);
+  const foodToGrow = foodForGrowth(city.population);
+  const foodMissing = Math.max(0, foodToGrow - city.foodStored);
   const item = city.producing;
   const cost = item === null ? null : productionCost(item);
   const blocked = item?.kind === 'unit' && UNIT_RULES[item.unitType].populationCost > 0
     && city.population <= UNIT_RULES[item.unitType].populationCost
     ? 'NeedsPopulation'
     : null;
-  const turnsToGrow = foodSurplus > 0 ? Math.max(1, Math.ceil(foodToGrow / foodSurplus)) : null;
+  const turnsToGrow = foodSurplus > 0 ? Math.max(1, Math.ceil(foodMissing / foodSurplus)) : null;
   const turnsToStarve = city.population > 1 && foodSurplus < 0
     ? Math.max(1, Math.floor(city.foodStored / -foodSurplus) + 1)
     : null;

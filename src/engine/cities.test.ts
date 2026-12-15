@@ -179,6 +179,17 @@ describe('city reports and tile selection (F2)', () => {
     expect(cityReport(state, 99)).toBeNull();
   });
 
+  it('reports the growth threshold, not what is left, and counts the turns from the stock', () => {
+    const state = cityFixture({ population: 2, foodStored: 7 });
+    const center = state.cities[0]?.tile ?? 0;
+    owned(state, [center + 1, center - 1]);
+    const report = cityReport(state, 1);
+    if (report === null || report.foodSurplus <= 0) throw new Error('The fixture city should grow');
+    const threshold = CITY_RULES.growth.base + CITY_RULES.growth.perInhabitant;
+    expect(report.foodToGrow).toBe(threshold);
+    expect(report.turnsToGrow).toBe(Math.ceil((threshold - 7) / report.foodSurplus));
+  });
+
   it('offers every unit and missing building cheapest first, using current yield and stock', () => {
     const state = cityFixture({ productionStored: 10 });
     const center = state.cities[0]?.tile ?? 0;

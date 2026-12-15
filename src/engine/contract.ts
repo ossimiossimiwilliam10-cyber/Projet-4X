@@ -317,7 +317,7 @@ export interface CityReport {
   foodEaten: number;
   /** `yield.food - foodEaten`: above 0 the city grows, below 0 it starves. */
   foodSurplus: number;
-  /** Food needed for the next inhabitant. */
+  /** The food stock at which the city gains its next inhabitant: the threshold, not what is left. */
   foodToGrow: number;
   /** Turns until the next inhabitant; null if the surplus is 0 or less. */
   turnsToGrow: number | null;
