@@ -1,11 +1,52 @@
-import { GAME_TITLE } from './app/meta';
+import { useGameSession, type SessionDependencies } from './app/session';
+import GameScreen from './ui/GameScreen';
+import HomeScreen from './ui/HomeScreen';
 
-// F0 placeholder: F1 replaces it with the home screen and the map.
-export default function App() {
+export interface AppProps {
+  sessionDeps?: SessionDependencies;
+}
+
+export default function App({ sessionDeps }: AppProps) {
+  const session = useGameSession(sessionDeps);
+
+  if (session.screen === 'game' && session.gameState !== null) {
+    return (
+      <GameScreen
+        gameState={session.gameState}
+        selectedUnitId={session.selectedUnitId}
+        messages={session.messages}
+        hasManualSave={session.hasManualSave}
+        cameraFocusKey={session.cameraFocusKey}
+        focusedTile={session.focusedTile}
+        tileFocusKey={session.tileFocusKey}
+        onCommand={session.dispatchCommand}
+        onSelectUnit={session.selectUnit}
+        onSelectUnitOnTile={session.selectUnitOnTile}
+        onSelectNextAwaiting={session.selectNextAwaitingUnit}
+        onSaveManual={session.saveManual}
+        onLoadManual={session.loadManual}
+        onExportFile={session.exportFile}
+        onImportFile={session.importFile}
+        onReturnHome={session.returnHome}
+      />
+    );
+  }
+
   return (
-    <main className="socle">
-      <h1>{GAME_TITLE}</h1>
-      <p>Le socle est prêt. La carte, les unités et les tours arrivent avec F1.</p>
-    </main>
+    <HomeScreen
+      hasAutoSave={session.hasAutoSave}
+      hasManualSave={session.hasManualSave}
+      errorMessage={session.homeError}
+      onStartNewGame={session.startNewGame}
+      onContinue={() => {
+        void session.continueAuto();
+      }}
+      onLoadManual={() => {
+        void session.loadManual();
+      }}
+      onImportFile={(file) => {
+        void session.importFile(file);
+      }}
+    />
   );
 }
