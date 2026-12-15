@@ -157,16 +157,15 @@ export function reachableTiles(state: GameState, unit: Unit): TileIndex[] {
     const current = queue[head];
     if (current === undefined) continue;
     const spent = costs[current] as number;
+    // No movement points left on this tile: the unit goes no further this turn.
+    if (spent >= unit.movesLeft) continue;
     for (const next of neighbors(grid, current)) {
       if (!canTraverse(state, context, next)) continue;
       const tile = state.map.tiles[next];
       if (tile === undefined) continue;
       const step = tileMoveCost(tile.terrain, tile.relief, tile.vegetation);
-      if (step > unit.movesLeft - spent) {
-        reachable.add(next);
-        continue;
-      }
-      const total = spent + step;
+      // With points left, a unit may always enter a passable neighbour; its points then drop to 0.
+      const total = Math.min(unit.movesLeft, spent + step);
       if (total < (costs[next] as number)) {
         costs[next] = total;
         reachable.add(next);

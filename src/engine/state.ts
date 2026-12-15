@@ -24,7 +24,7 @@ export function newGame(options: NewGameOptions): GameState {
     throw new RangeError('opponents must be an integer from 1 to 4');
   }
   const map = generateMap({ seed: options.seed, size: options.mapSize, landRatio: options.landRatio });
-  const startingPositions = chooseStartingPositions(map, options.opponents + 1);
+  const startingPositions = chooseStartingPositions(map, options.opponents + 1, options.seed);
   const { indices: peopleIndices, rng } = shuffledPeople(options.seed);
   const players = Array.from({ length: options.opponents + 1 }, (_, index) => {
     const people = PEOPLES[peopleIndices[index] as number];

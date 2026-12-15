@@ -41,5 +41,6 @@ export type {
   UnitType,
   UnitTypeInfo,
   Vegetation,
-  Visibility,
 } from './contract';
+// A value as well as a type: the presentation reads `Visibility.Visible`.
+export { Visibility } from './contract';

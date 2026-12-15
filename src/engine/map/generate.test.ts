@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Tile } from '../contract';
 import { distance, tilesInRange } from '../hex';
 import { chooseStartingPositions, generateMap } from './generate';
 
@@ -34,6 +35,43 @@ describe('generateMap', () => {
     const seam = same(map.width - 1, 0);
     const adjacent = same(0, 1);
     expect(Math.abs(seam - adjacent)).toBeLessThan(0.2);
+  });
+
+  it('gives every kind of land its place, in credible shares', () => {
+    const seen = new Set<string>();
+    for (const seed of [3, 77, 2026]) {
+      const map = generateMap({ seed, size: 'standard' });
+      const land = map.tiles.filter((tile) => tile.terrain !== 'ocean' && tile.terrain !== 'coast');
+      const share = (test: (tile: Tile) => boolean) => land.filter(test).length / land.length;
+      for (const tile of land) seen.add(tile.terrain).add(tile.vegetation);
+      for (const vegetation of ['forest', 'jungle', 'marsh'] as const) {
+        expect(share((tile) => tile.vegetation === vegetation)).toBeGreaterThan(0.005);
+      }
+      expect(share((tile) => tile.relief === 'mountains')).toBeGreaterThan(0.03);
+      expect(share((tile) => tile.relief === 'mountains')).toBeLessThan(0.08);
+      expect(share((tile) => tile.relief === 'hills')).toBeGreaterThan(0.1);
+      expect(share((tile) => tile.vegetation === 'forest')).toBeGreaterThan(0.1);
+      expect(share((tile) => tile.terrain === 'snow' || tile.terrain === 'tundra')).toBeLessThan(0.25);
+      expect(share((tile) => tile.terrain === 'desert')).toBeLessThan(0.25);
+    }
+    // A world may lack one kind (no land near a pole, no snow), but the generator makes them all.
+    for (const kind of ['grassland', 'plains', 'desert', 'tundra', 'snow', 'forest', 'jungle', 'marsh']) {
+      expect(seen).toContain(kind);
+    }
+  });
+
+  it('starts every people on fertile land, never on ice, tundra or desert', () => {
+    const firstRows: number[] = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const map = generateMap({ seed, size: 'standard' });
+      const starts = chooseStartingPositions(map, 5, seed);
+      for (const start of starts) {
+        expect(['grassland', 'plains']).toContain(map.tiles[start]?.terrain);
+      }
+      firstRows.push(Math.floor((starts[0] as number) / map.width));
+    }
+    // The first start (the human's) is not always taken from the same edge of the map.
+    expect(Math.max(...firstRows) - Math.min(...firstRows)).toBeGreaterThan(54 / 4);
   });
 
   it('places distinct starts on passable land with local room', () => {
