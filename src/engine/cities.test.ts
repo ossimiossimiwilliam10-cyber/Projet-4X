@@ -257,6 +257,32 @@ describe('city reports and tile selection (F2)', () => {
     }
   });
 
+  it('finishes mines and clearing with the number of turns in their rule tables', () => {
+    const jobs = [
+      { work: 'mine' as const, vegetation: 'none' as const, relief: 'hills' as const, turns: 6 },
+      { work: 'clear' as const, vegetation: 'forest' as const, relief: 'flat' as const, turns: 4 },
+    ];
+    for (const job of jobs) {
+      let state = makeState({ units: [{ id: 1, type: 'workers', tile: 31 }] });
+      state.map.tiles[31]!.owner = 0;
+      state.map.tiles[31]!.vegetation = job.vegetation;
+      state.map.tiles[31]!.relief = job.relief;
+      const started = applyCommand(state, 0, { type: 'StartWork', unitId: 1, work: job.work });
+      expect(started.ok).toBe(true);
+      if (!started.ok) continue;
+      state = started.state;
+      expect(state.units[0]?.work?.turnsLeft).toBe(job.turns);
+      for (let turn = 0; turn < job.turns; turn++) {
+        const ended = applyCommand(state, 0, { type: 'EndTurn' });
+        if (!ended.ok) throw new Error(`Unexpected refusal: ${ended.reason}`);
+        state = ended.state;
+      }
+      expect(state.units[0]?.work).toBeNull();
+      expect(state.map.tiles[31]?.vegetation).toBe('none');
+      expect(state.map.tiles[31]?.improvement).toBe(job.work === 'mine' ? 'mine' : null);
+    }
+  });
+
   it('finishes a cleared tile before the city calculates this turn’s yield', () => {
     const state = cityFixture();
     const center = state.cities[0]?.tile ?? 0;
@@ -276,6 +302,29 @@ describe('city reports and tile selection (F2)', () => {
 });
 
 describe('city turns (F2)', () => {
+  it('matches the report countdowns to growth and production over successive turns', () => {
+    const state = cityFixture({ producing: { kind: 'unit', unitType: 'workers' } });
+    const center = state.cities[0]?.tile ?? 0;
+    const field = center + 1;
+    owned(state, [field]);
+    for (const tileIndex of tilesInRange(state.map, center, CITY_RULES.radius)) {
+      if (state.map.tiles[tileIndex]?.owner === null) owned(state, [tileIndex], 1);
+    }
+
+    let current = state;
+    for (let turn = 0; turn < 13; turn++) {
+      const report = cityReport(current, 1);
+      if (report === null) throw new Error('Missing fixture report');
+      expect(report.turnsToGrow).toBe(turn < 8 ? 8 - turn : null);
+      expect(report.turnsToComplete).toBe(13 - turn);
+      const advanced = advanceCities(current, 0);
+      expect(advanced.events.some((event) => event.type === 'CityGrew')).toBe(report.turnsToGrow === 1);
+      expect(advanced.events.some((event) => event.type === 'ProductionCompleted')).toBe(report.turnsToComplete === 1);
+      current = advanced.state;
+    }
+    expect(current.cities[0]).toMatchObject({ population: 2, producing: null, productionStored: 1 });
+  });
+
   it('grows on the reported turn and keeps the remaining food', () => {
     const state = cityFixture();
     const center = state.cities[0]?.tile ?? 0;
@@ -413,6 +462,23 @@ describe('city turns (F2)', () => {
 });
 
 describe('saved games of F1', () => {
+  it('round-trips an F2 city and a worker in the middle of a job', () => {
+    const state = cityFixture({ population: 3, foodStored: 4, productionStored: 12, producing: { kind: 'building', building: 'granary' }, focus: 'food', borderProgress: 5 });
+    const city = state.cities[0];
+    if (city === undefined) throw new Error('Missing fixture city');
+    city.buildings.push('workshop');
+    const tile = state.map.tiles[31];
+    if (tile === undefined) throw new Error('Missing fixture work tile');
+    tile.improvement = 'mine';
+    state.units = [{ id: 1, type: 'workers', owner: 0, tile: 31, movesLeft: 0, destination: null, skipped: false, work: { work: 'clear', turnsLeft: 3 } }];
+    state.nextUnitId = 2;
+
+    const saved = serialize(state);
+    const loaded = deserialize(saved);
+    expect(loaded).toEqual({ ok: true, state: JSON.parse(saved) as GameState });
+    if (loaded.ok) expect(serialize(loaded.state)).toBe(saved);
+  });
+
   it('load again, upgraded to the F2 format', () => {
     const current = engine.newGame({ seed: 12, mapSize: 'small', opponents: 1 });
     const founded = engine.applyCommand(current, 0, { type: 'FoundCity', unitId: 1 });
