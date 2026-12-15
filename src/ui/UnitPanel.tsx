@@ -1,8 +1,9 @@
-import type { Command, Unit, UnitTypeInfo } from '../engine/contract';
+import type { Command, Unit, UnitTypeInfo, WorkOption } from '../engine/contract';
 import { getPlayerColors } from '../render/palette';
 import {
   formatLegalCommandLabel,
   formatLegalCommandShortcut,
+  formatWorkInProgress,
   UI_LABELS,
   UNIT_SYMBOLS,
   UNIT_TYPE_LABELS,
@@ -12,6 +13,7 @@ export interface UnitPanelProps {
   unit: Unit;
   unitInfo: UnitTypeInfo;
   legalCommands: readonly Command[];
+  workOptions?: readonly WorkOption[];
   onCommand(command: Command): void;
 }
 
@@ -19,6 +21,7 @@ export default function UnitPanel({
   unit,
   unitInfo,
   legalCommands,
+  workOptions = [],
   onCommand,
 }: UnitPanelProps) {
   const playerColor = getPlayerColors(unit.owner).css;
@@ -44,7 +47,13 @@ export default function UnitPanel({
         </div>
       </div>
 
-      {(unit.destination !== null || unit.skipped) && (
+      {unit.work !== null && (
+        <div className="unit-status-note">
+          {formatWorkInProgress(unit.work.work, unit.work.turnsLeft)}
+        </div>
+      )}
+
+      {unit.work === null && (unit.destination !== null || unit.skipped) && (
         <div className="unit-status-note">
           {unit.destination !== null ? UI_LABELS.multiTurnHeading : UI_LABELS.skippedThisTurn}
         </div>
@@ -54,14 +63,20 @@ export default function UnitPanel({
         <div className="unit-orders">
           {legalCommands.map((cmd) => {
             const shortcut = formatLegalCommandShortcut(cmd);
+            const workTurns =
+              cmd.type === 'StartWork'
+                ? workOptions.find((o) => o.work === cmd.work)?.turns
+                : undefined;
+            const key = cmd.type === 'StartWork' ? `StartWork:${cmd.work}` : cmd.type;
+            const isPrimary = cmd.type === 'FoundCity' || cmd.type === 'StartWork';
             return (
               <button
-                key={cmd.type}
+                key={key}
                 type="button"
-                className={`btn ${cmd.type === 'FoundCity' ? 'btn-primary' : 'btn-secondary'} unit-order-btn`}
+                className={`btn ${isPrimary ? 'btn-primary' : 'btn-secondary'} unit-order-btn`}
                 onClick={() => onCommand(cmd)}
               >
-                <span>{formatLegalCommandLabel(cmd)}</span>
+                <span>{formatLegalCommandLabel(cmd, workTurns)}</span>
                 {shortcut && <kbd className="key-hint">{shortcut}</kbd>}
               </button>
             );

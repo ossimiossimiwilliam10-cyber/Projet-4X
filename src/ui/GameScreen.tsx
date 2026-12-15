@@ -7,10 +7,14 @@ import {
   type Command,
   type GameState,
   type PathPlan,
+  type ProductionOption,
   type TileIndex,
   type UnitId,
+  type WorkOption,
 } from '../engine/contract';
 import MapView from '../render/MapView';
+import type { CityOverlayData } from '../render/WorldRenderer';
+import CityPanel from './CityPanel';
 import EventFeed from './EventFeed';
 import GameMenu from './GameMenu';
 import {
@@ -26,6 +30,8 @@ import UnitPanel from './UnitPanel';
 
 const EMPTY_TILES: readonly TileIndex[] = [];
 const EMPTY_COMMANDS: readonly Command[] = [];
+const EMPTY_WORK_OPTIONS: readonly WorkOption[] = [];
+const EMPTY_PRODUCTION_OPTIONS: readonly ProductionOption[] = [];
 
 export interface GameScreenProps {
   gameState: GameState;
@@ -51,14 +57,14 @@ export interface GameScreenProps {
 export default function GameScreen({
   gameState,
   selectedUnitId,
-  selectedCityId: _selectedCityId,
+  selectedCityId,
   messages,
   hasManualSave,
   cameraFocusKey,
   focusedTile,
   tileFocusKey,
   onCommand,
-  onSelectCity: _onSelectCity,
+  onSelectCity,
   onClearSelection,
   onSelectOnTile,
   onSelectNextAwaiting,
@@ -68,11 +74,10 @@ export default function GameScreen({
   onImportFile,
   onReturnHome,
 }: GameScreenProps) {
-  void _selectedCityId;
-  void _onSelectCity;
   const [hoveredTile, setHoveredTile] = useState<TileIndex | null>(null);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [showFps, setShowFps] = useState<boolean>(false);
+  const [devRevealAll, setDevRevealAll] = useState<boolean>(false);
 
   const humanPlayer = gameState.players[0];
   const peopleName = humanPlayer?.peopleName ?? 'Peuple';
@@ -110,6 +115,46 @@ export default function GameScreen({
     [gameState, selectedUnit],
   );
 
+  const workOptions = useMemo(
+    () => (selectedUnit ? engine.workOptions(gameState, selectedUnit.id) : EMPTY_WORK_OPTIONS),
+    [gameState, selectedUnit],
+  );
+
+  const selectedCity = useMemo(
+    () =>
+      selectedCityId !== null
+        ? (gameState.cities.find((c) => c.id === selectedCityId && c.owner === 0) ?? null)
+        : null,
+    [gameState.cities, selectedCityId],
+  );
+
+  const selectedCityReport = useMemo(
+    () => (selectedCity ? engine.cityReport(gameState, selectedCity.id) : null),
+    [gameState, selectedCity],
+  );
+
+  const selectedCityProductionOptions = useMemo(
+    () =>
+      selectedCity
+        ? engine.productionOptions(gameState, selectedCity.id)
+        : EMPTY_PRODUCTION_OPTIONS,
+    [gameState, selectedCity],
+  );
+
+  const selectedCityOverlay = useMemo<CityOverlayData | null>(() => {
+    if (!selectedCity || !selectedCityReport) return null;
+    const workedSet = new Set(selectedCityReport.workedTiles);
+    return {
+      cityId: selectedCity.id,
+      cityTile: selectedCity.tile,
+      tiles: selectedCityReport.workableTiles.map((tile) => ({
+        tile,
+        worked: workedSet.has(tile),
+        yield: engine.tileYield(gameState, tile),
+      })),
+    };
+  }, [gameState, selectedCity, selectedCityReport]);
+
   const pathPlan = useMemo<PathPlan | null>(() => {
     if (!selectedUnit) return null;
     const target =
@@ -124,7 +169,10 @@ export default function GameScreen({
 
   const hoveredDescription = useMemo<string | null>(() => {
     if (hoveredTile === null) return null;
-    const vis = humanPlayer?.visibility[hoveredTile] ?? Visibility.Unknown;
+    const vis =
+      import.meta.env.DEV && devRevealAll
+        ? Visibility.Visible
+        : (humanPlayer?.visibility[hoveredTile] ?? Visibility.Unknown);
     if (vis === Visibility.Unknown) {
       return UI_LABELS.unknownTile;
     }
@@ -152,7 +200,7 @@ export default function GameScreen({
       parts.push(formatPathArrival(pathPlan.turns));
     }
     return parts.join(' · ');
-  }, [gameState, hoveredTile, humanPlayer, pathPlan, selectedUnit]);
+  }, [devRevealAll, gameState, hoveredTile, humanPlayer, pathPlan, selectedUnit]);
 
   const handleRightClickTile = useCallback(
     (tile: TileIndex) => {
@@ -174,6 +222,12 @@ export default function GameScreen({
       if (event.code === 'F3' || event.key === 'F3') {
         event.preventDefault();
         setShowFps((prev) => !prev);
+        return;
+      }
+
+      if (import.meta.env.DEV && (event.code === 'F9' || event.key === 'F9')) {
+        event.preventDefault();
+        setDevRevealAll((prev) => !prev);
         return;
       }
 
@@ -276,6 +330,7 @@ export default function GameScreen({
         <MapView
           gameState={gameState}
           selectedUnitId={selectedUnit?.id ?? null}
+          selectedCityOverlay={selectedCityOverlay}
           reachableTiles={reachableTiles}
           hoveredTile={hoveredTile}
           pathPlan={pathPlan}
@@ -283,9 +338,11 @@ export default function GameScreen({
           focusedTile={focusedTile}
           tileFocusKey={tileFocusKey}
           showFps={showFps}
+          devRevealAll={devRevealAll}
           onHoverTile={setHoveredTile}
           onLeftClickTile={onSelectOnTile}
           onRightClickTile={handleRightClickTile}
+          onClickCityBanner={onSelectCity}
         />
 
         <EventFeed messages={messages} />
@@ -295,7 +352,18 @@ export default function GameScreen({
             unit={selectedUnit}
             unitInfo={selectedUnitInfo}
             legalCommands={legalCommands}
+            workOptions={workOptions}
             onCommand={onCommand}
+          />
+        )}
+
+        {selectedCity && selectedCityReport && (
+          <CityPanel
+            city={selectedCity}
+            report={selectedCityReport}
+            productionOptions={selectedCityProductionOptions}
+            onCommand={onCommand}
+            onClose={onClearSelection}
           />
         )}
 
@@ -303,6 +371,7 @@ export default function GameScreen({
           {hoveredDescription && <span className="tile-readout">{hoveredDescription}</span>}
           <span className="shortcut-readout">
             Entrée : Fin du tour · Tab : Ordre suiv. · F3 : IPS
+            {import.meta.env.DEV ? ' · F9 : Carte (dev)' : ''}
           </span>
         </div>
       </div>
