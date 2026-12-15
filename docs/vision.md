@@ -74,7 +74,7 @@ jeu pourra devenir une application de bureau plus tard, sans tout refaire.
 | Étape | Ce qu'elle apporte | Qui |
 | :--- | :--- | :--- |
 | **F0** | Le socle : ce dossier, l'outillage, cette vision, les règles des agents | Claude, le 15/12/2026 |
-| **F1** | Les fondations : la carte en hexagones, les unités, les villes, les tours, le brouillard, la sauvegarde, un adversaire simple | Codex |
+| **F1** | Les fondations : la carte en hexagones, les unités, les villes, les tours, le brouillard, la sauvegarde, un adversaire simple | À deux, en même temps : Codex le moteur, Antigravity l'affichage et l'interface ; Claude a écrit le contrat entre les deux |
 | F2 | Les villes vivent : nourriture, production, croissance, territoire, aménagements | à attribuer |
 | F3 | La guerre, et une IA qui joue vraiment | à attribuer |
 | F4 | Les technologies et les ères | à attribuer |
@@ -87,8 +87,11 @@ dis ce qui te plaît et ce qui t'agace, et l'étape suivante en tient compte.
 
 ## Comment l'équipe travaille
 
-1. Claude écrit la consigne de l'étape dans `equipe/`.
-2. William ouvre le stagiaire (Codex ou Antigravity) dans ce dossier et lui donne la consigne.
+1. Claude écrit la consigne de l'étape dans `equipe/`. Quand deux stagiaires travaillent en même
+   temps, il écrit d'abord le contrat qui relie leurs deux parties.
+2. Chaque stagiaire a son propre dossier sur le bureau, prêt sur sa branche : `Projet-4X-codex`
+   pour Codex, `Projet-4X-antigravity` pour Antigravity. William l'y ouvre et lui donne la
+   consigne. `Projet-4X` garde `main` : c'est là que tu joues.
 3. Le stagiaire travaille sur sa branche et écrit son compte rendu.
 4. Claude relit le travail par diff, le vérifie, le note sur 20, corrige si besoin, puis le
    fusionne dans `main`.
