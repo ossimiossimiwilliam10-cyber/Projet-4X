@@ -13,14 +13,14 @@ import type {
   UnitId,
 } from './contract';
 import { Visibility } from './contract';
-import { chooseAiCommand } from './ai/basic';
+import { chooseAiCityCommand, chooseAiCommand } from './ai/basic';
 import { distance, isTileIndex, tilesInRange } from './hex';
 import { findPath, reachableTiles as getReachableTiles } from './pathfinding';
 import { PEOPLES } from './rules/peoples';
 import { tileMoveCost } from './rules/terrain';
 import { unitTypeInfo } from './rules/units';
 import { updatePlayerVisibility } from './fog';
-import { advanceCities, newCityFields, workOptions } from './cities';
+import { advanceCities, citiesAwaitingOrders, newCityFields, workOptions } from './cities';
 import { advanceWorkerWork } from './workers';
 
 function refusal(reason: RefusalReason): CommandResult {
@@ -223,6 +223,13 @@ function beginPlayerTurn(state: GameState, playerId: PlayerId): { state: GameSta
 function runAiTurn(state: GameState, playerId: PlayerId): { state: GameState; events: GameEvent[] } {
   let nextState = state;
   const events: GameEvent[] = [];
+  for (const cityId of citiesAwaitingOrders(nextState, playerId)) {
+    const command = chooseAiCityCommand(nextState, cityId);
+    const result = applyCommand(nextState, playerId, command);
+    if (!result.ok) continue;
+    nextState = result.state;
+    events.push(...result.events);
+  }
   while (true) {
     const unitId = nextState.units.find((unit) => unit.owner === playerId && unit.movesLeft > 0 && !unit.skipped && unit.destination === null)?.id;
     if (unitId === undefined) break;
