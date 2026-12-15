@@ -109,6 +109,79 @@ d'abord les phases principales.
 
 **Quand** : après les phases principales, et sur ta décision, puisque ça change un pilier.
 
+### 5. Des personnages qui vivent, meurent et font l'histoire (15/12/2026)
+
+**Ton idée** :
+- Pas d'arbre des technologies où l'on accumule des points de science pour lancer la suivante.
+- Dans la population, un nombre défini de **personnes marquantes**, venues de la politique, des
+  sciences, de l'armée, de l'économie, de la santé et d'autres domaines, avec un système
+  d'attributs vraiment poussé.
+- Ce sont elles, par leurs idées et leurs compétences, qui font avancer les technologies, comme
+  dans la vraie vie. Des gens cherchent toute leur vie, d'autres reprennent leurs travaux.
+- **La vie et la mort dès le départ, même pour toi** : tu incarnes un personnage, qui fonde une
+  famille. On prend aux jeux de dynasties (Crusader Kings 3) tout ce qui est pertinent dans leurs
+  mécaniques.
+
+**L'avis de Claude** : c'est ton idée la plus forte jusqu'ici, celle qui donnera au jeu son
+caractère. Chez nous, l'histoire est faite par des gens.
+- **Elle relie tout le reste.** Les généraux font la guerre, les savants le savoir, les ministres
+  et les candidats l'État moderne, les dirigeants la diplomatie. L'idée 1 (des adversaires pensés
+  par Claude) y trouve sa place : chaque dirigeant rival serait un personnage, avec ses traits.
+- **C'est faisable sur ton PC**, à une condition : la foule reste un nombre, et seules les
+  personnes marquantes sont des individus. À une pour 20 000 habitants, un pays d'un million en
+  compte 50. Tous les peuples réunis, cela fait quelques centaines à quelques milliers de
+  personnages vivants, mis à jour en quelques millisecondes par tour. Il faudra aussi que la
+  population d'une ville devienne un vrai nombre d'habitants : aujourd'hui, « 3 habitants » est une
+  unité abstraite.
+- **Le savoir porté par des gens**, une première proposition :
+  - chaque personnage a un domaine, des attributs qui grandissent avec l'éducation et l'âge, et
+    des traits de caractère ;
+  - un savant travaille sur une question de son domaine. Il avance selon son talent, les moyens
+    qu'on lui donne (le budget, les écoles), ce qu'on sait déjà, les autres savants qu'il côtoie,
+    et la chance ;
+  - à sa mort, son travail n'est pas perdu : un élève ou un collègue le reprend, avec une partie
+    de l'avance ;
+  - toi, tu ne choisis pas une case dans un arbre. Tu formes, finances, protèges et attires des
+    gens, et les découvertes viennent d'eux, parfois là où tu ne les attendais pas. La chronique
+    garde le nom de leur auteur.
+- **Ce qu'on prend aux jeux de dynasties, et ce qu'on ne prend pas.** On prend les mécaniques :
+  des attributs et des traits, la naissance, l'éducation, le mariage, les enfants, l'héritage, la
+  succession, la mort, et un dirigeant qu'on incarne puis qu'on continue par son héritier. Elles
+  appartiennent au genre. Comme pour Civilization, on ne prend ni leurs noms de traits, ni leurs
+  textes, ni leurs événements, ni leurs images, ni l'allure de leur interface. Les attributs et les
+  mots seront les nôtres.
+
+**La vraie difficulté : le temps.** La vision prévoit des tours de plusieurs dizaines d'années au
+début. Un personnage qui vit 60 ans n'y durerait que deux ou trois tours : un dirigeant par tour,
+des familles qui défilent sans qu'on les voie. Trois façons d'en sortir :
+1. **Un tour vaut un an, dès le départ**, et une partie commence à l'époque de ton choix (les
+   premières cités, l'Antiquité, le Moyen Âge, l'ère moderne). Les vies sont complètes et
+   crédibles. Une partie qui traverse toute l'histoire devient très longue, d'où une avance rapide
+   (« passer dix ans »). Un 4X l'a déjà fait, Old World (2021) : un tour par an, des dirigeants qui
+   vieillissent et meurent.
+2. **Garder les tours longs au début**, avec des vies résumées, puis des vies détaillées quand les
+   tours raccourcissent. Mais ta vie et ta mort « dès le départ » y perdraient.
+3. **Compter les vies en tours, pas en années** : un personnage vit une quarantaine de tours,
+   quelle que soit l'époque. C'est simple, mais le calendrier mentirait, contre le pilier
+   « crédible ».
+
+Je penche pour la première. Note que tes idées 3 et 5 tirent toutes deux vers des tours courts.
+Le cas extrême serait le temps continu des jeux de dynasties, où les jours défilent et où l'on met
+en pause. Ce serait quitter le tour par tour, un de tes choix de départ : je ne le recommande pas.
+
+**Où la placer** : avant les technologies, puisqu'elle les remplace. Ma proposition :
+- F3 reste la guerre et une IA qui joue vraiment ;
+- F4 devient les personnages : la vie, la mort, les familles, les personnes marquantes, et ton
+  dirigeant ;
+- F5 devient le savoir porté par les personnages, à la place de l'arbre des technologies ;
+- puis l'État moderne, la diplomatie et la Terre, décalés d'un cran.
+
+Avant F4, Claude écrira avec toi le dessin des personnages : la durée d'un tour, les domaines, les
+attributs, et la façon dont naît une découverte.
+
+**Quand** : le dessin pendant F3, et la décision sur la durée d'un tour d'abord, puisqu'elle
+touche à tout.
+
 ## Repères
 
 - Un prototype jouable : de l'ordre de 10 000 lignes et d'une dizaine de longues sessions.

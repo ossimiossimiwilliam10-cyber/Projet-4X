@@ -99,3 +99,104 @@ entière quand elle sera explorée.
 - L'essai des 200 tours garde la moyenne sous 100 ms. Le tour le plus long a désormais un plafond
   de 500 ms : il dépassait 100 ms quand tous les essais tournaient en même temps.
 - **61 essais passent** (types, ESLint sans avertissement, Vitest).
+
+## F2, les villes vivent (15/12/2026)
+
+### Codex, le moteur (`codex/f2-moteur`) : 15/20
+
+**Ce qui est bien.**
+
+- Les deux leçons de F1 sont appliquées. Il y a huit commits, un par partie, et les essais
+  mesurent le résultat : le rapport d'une ville est comparé, tour après tour, à ce qui arrive
+  vraiment, et une partie de 150 tours donne ses chiffres.
+- **`cityReport` dit vrai.** Sur une ville jouée à la main pendant 40 tours, aucune des dates
+  annoncées (croissance, objet fini) n'a été fausse.
+- Tout le contenu de la consigne est là. Les villes grandissent, ont faim, produisent, étendent
+  leur territoire. Les Ouvriers bâtissent des fermes et des mines et défrichent, avec chaque refus
+  essayé. L'IA fonde des villes et aménage ses terres. Les sauvegardes de F1 se reprennent.
+- Le contrat n'a pas été retouché, et ses propres réglages vont dans des tables (`rules/ai.ts`, les
+  poids des orientations).
+- 89 essais, et un compte rendu honnête : il signale lui-même un tour au-delà de 100 ms.
+
+**Ce qui n'allait pas (mesuré).**
+
+- **Une IA s'arrêtait à 3 villes, le minimum exact que demandait l'essai des 150 tours.** Le monde
+  restait vide. Cette limite cachait aussi un calcul trop lourd : pour choisir le chantier d'un
+  Ouvrier, l'IA recalculait les cases de toutes les villes du monde, une fois pour chacune de ses
+  villes. Avec 6 villes par IA, un tour sur une grande carte prenait 105 ms en moyenne et 338 ms au
+  pire, pour un budget de 100 ms.
+- **Une ville comptait son stock de nourriture comme un revenu.** Avec un grenier plein, elle
+  choisissait un déficit, vidait son stock, puis stagnait près de zéro. La consigne disait qu'une
+  ville « ne se condamne pas à la famine » : sa lecture se défend, mais le jeu en souffrait.
+- **Les essais figeaient des chiffres écrits à la main** (« 8 tours », « stock 1 ») au lieu de les
+  tirer des tables, comme le demandait la consigne. Un seul réglage d'une table en a cassé huit.
+
+**Ce que Claude a corrigé.**
+
+- La case de ville donne 1 nourriture de plus : une ville neuve grandit en 5 à 8 tours, au lieu de
+  15. C'était mon chiffre, pas une faute de Codex.
+- Une ville ne choisit plus jamais un déficit qu'elle peut éviter. Parmi les choix qui la
+  nourrissent, elle suit son orientation. À égalité, elle prend le plus gros total, puis le plus de
+  nourriture.
+- L'IA vise 6 villes. Les cases ne sont calculées qu'une fois par décision, et un Ouvrier ne
+  cherche un chemin que vers ses 8 chantiers les plus proches. Sur une grande carte avec 4 IA, un
+  tour prend 27 ms en moyenne et 40 ms au pire. Après 150 tours, chaque IA tient 5 ou 6 villes, sans
+  une famine.
+- Les essais tirent leurs chiffres des tables.
+
+### Antigravity, l'affichage et l'interface (`antigravity/f2-interface`) : 16/20
+
+**Ce qui est bien.**
+
+- **Branchée sur le vrai moteur, l'interface a encore marché du premier coup**, sans une retouche.
+- Les quatre restes de F1 sont réglés :
+  - la sélection passe seule à l'unité suivante, puis à la ville qui attend ;
+  - le trajet se lit bien (« arrivée au prochain tour ») ;
+  - deux ordres rapides partent l'un après l'autre, avec un essai ;
+  - l'outil F9 montre toute la carte.
+- Vérifié à l'écran, avec le vrai moteur :
+  - fonder une ville ouvre son panneau ;
+  - la ville a grandi et fini ses Ouvriers au tour annoncé ;
+  - les Ouvriers ont bâti une ferme, et le dessin de la ferme apparaît ;
+  - le territoire s'étend ;
+  - le fil des événements parle français et au « vous ».
+- Un panneau de ville clair : nourriture, production, réserve, orientation, liste de fabrication.
+  Sur la carte, les cases exploitables sont cerclées, les cases travaillées mises en avant, et les
+  rendements marqués de signes qui se distinguent par la forme autant que par la couleur.
+- Des dessins à nous pour la ferme, la mine et l'Ouvrier au travail.
+- Une doublure sous la limite de 300 lignes, 9 essais en jsdom, une documentation à jour et huit
+  commits.
+- De bonnes remarques sur le contrat. On ne peut pas arrêter un chantier sans déplacer l'Ouvrier.
+  La population d'une ville étrangère sous le brouillard se lit encore telle qu'elle est.
+
+**Ce qui n'allait pas.**
+
+- **Les images par seconde ne sont toujours pas mesurées**, pour la deuxième fois, alors que la
+  consigne en faisait une condition de fin. L'outil F9 était là, mais la mesure a été renvoyée à
+  William.
+- La liste de fabrication ne signale pas que des Pionniers attendront un deuxième habitant : une
+  ville d'un habitant les annonce « en 12 tours ».
+- Le nom d'une ville cache les signes de rendement de la case au-dessus d'elle.
+
+### L'intégration (Claude)
+
+- La doublure est retirée : `src/app/engine.ts` pointe vers le vrai moteur.
+- **Une ambiguïté du contrat, de ma faute.** « Food needed for the next inhabitant » se lisait de
+  deux façons :
+  - Codex rendait ce qui manque encore ;
+  - Antigravity affichait cette valeur comme le seuil, d'où « Stock : 7 / 14 » au lieu de 7 / 21.
+
+  Le contrat dit maintenant « le seuil », et un essai le vérifie.
+- **Les images par seconde, mesurées par Claude** dans le navigateur intégré, sur le PC de
+  William : grande carte entièrement visible (F9), en 1920 × 1080. Le compteur reste à 60 images
+  par seconde au zoom par défaut, dézoomé au maximum, au zoom le plus fort, et en faisant glisser
+  la carte.
+- **99 essais passent** (types, ESLint sans avertissement, Vitest).
+
+**Pour la suite** :
+- arrêter un chantier sur place ;
+- ce qu'on sait d'une ville étrangère vue pour la dernière fois ;
+- les objets bloqués dans la liste de fabrication ;
+- les messages « Tour N » qui encombrent le fil ;
+- une IA qui n'a plus rien à fabriquer une fois son Grenier et son Atelier bâtis (F3 lui donnera
+  de quoi faire).
