@@ -5,7 +5,7 @@
 
 ## 1. Ce qui est fait
 
-1. **La doublure de F2 (`src/app/doublure.ts`, 288 lignes)**
+1. **La doublure de F2 (`src/app/doublure.ts`, 290 lignes)**
    - Enveloppe le vrai moteur de F1 (`src/engine`) sans toucher à `src/engine/` : délègue tout ce qui fonctionne déjà et implémente `cityReport`, `productionOptions`, `workOptions`, l'ajout des `StartWork` à `legalCommands`, l'ordre `StartWork`, l'interruption d'un chantier par un nouvel ordre et la simulation de fin de tour (avancement des chantiers, nourriture/croissance/famine, production d'unités et de bâtiments, blocage `NeedsPopulation` des Pionniers, extension de territoire et leurs 5 événements).
    - Branchée temporairement dans `src/app/engine.ts` ; tout le reste du code ne parle qu'à `EngineApi`.
 

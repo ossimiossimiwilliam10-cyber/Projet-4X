@@ -1,24 +1,9 @@
 import { produce } from 'immer';
 import { engine as realEngine } from '../engine';
 import type {
-  Building,
-  City,
-  CityId,
-  CityReport,
-  Command,
-  CommandResult,
-  EngineApi,
-  GameEvent,
-  GameState,
-  Improvement,
-  PlayerId,
-  ProductionItem,
-  ProductionOption,
-  TileIndex,
-  UnitId,
-  UnitType,
-  WorkOption,
-  Yield,
+  Building, City, CityId, CityReport, Command, CommandResult, EngineApi,
+  GameEvent, GameState, Improvement, PlayerId, ProductionItem, ProductionOption,
+  TileIndex, UnitId, UnitType, WorkOption, Yield,
 } from '../engine/contract';
 import { neighbors, tilesInRange } from '../engine/hex';
 import { CITY_RULES } from '../engine/rules/cities';
@@ -50,30 +35,23 @@ function computeCitySelection(
     .filter((t) => state.map.tiles[t]?.owner === city.owner)
     .sort((a, b) => a - b);
 
-  const candidates = workableTiles.filter(
-    (t) =>
-      t !== city.tile &&
-      !claimedByOlder.has(t) &&
-      state.map.tiles[t]?.relief !== 'mountains',
+  const remaining = workableTiles.filter(
+    (t) => t !== city.tile && !claimedByOlder.has(t) && state.map.tiles[t]?.relief !== 'mountains',
   );
 
   const workedTiles: TileIndex[] = [city.tile];
-  const centerYield = realEngine.tileYield(state, city.tile);
-  const buildingFood = city.buildings.reduce(
-    (acc, b) => acc + realEngine.buildingInfo(b).yieldBonus.food,
-    0,
-  );
-  let currentFood = centerYield.food + buildingFood;
+  let currentFood =
+    realEngine.tileYield(state, city.tile).food +
+    city.buildings.reduce((acc, b) => acc + realEngine.buildingInfo(b).yieldBonus.food, 0);
   const foodNeeded = city.population * CITY_RULES.foodPerInhabitant;
 
-  const remaining = [...candidates];
   while (workedTiles.length < 1 + city.population && remaining.length > 0) {
     const slotsLeft = 1 + city.population - workedTiles.length;
     const hungry = currentFood < foodNeeded;
     remaining.sort((a, b) => {
       const ya = realEngine.tileYield(state, a);
       const yb = realEngine.tileYield(state, b);
-      if (hungry && currentFood + ya.food * slotsLeft < foodNeeded !== (currentFood + yb.food * slotsLeft < foodNeeded)) {
+      if (hungry && (currentFood + ya.food * slotsLeft < foodNeeded) !== (currentFood + yb.food * slotsLeft < foodNeeded)) {
         return yb.food - ya.food;
       }
       const diff = scoreTile(yb, city.focus) - scoreTile(ya, city.focus);
@@ -83,7 +61,6 @@ function computeCitySelection(
     workedTiles.push(picked);
     currentFood += realEngine.tileYield(state, picked).food;
   }
-
   return { workableTiles, workedTiles };
 }
 
@@ -96,12 +73,12 @@ function buildCityReport(state: GameState, cityId: CityId): CityReport | null {
     .filter((c) => c.owner === city.owner && c.id < city.id)
     .sort((a, b) => a.id - b.id);
   for (const older of olderCities) {
-    const sel = computeCitySelection(state, older, claimedByOlder);
-    for (const t of sel.workedTiles) claimedByOlder.add(t);
+    for (const t of computeCitySelection(state, older, claimedByOlder).workedTiles) {
+      claimedByOlder.add(t);
+    }
   }
 
   const { workableTiles, workedTiles } = computeCitySelection(state, city, claimedByOlder);
-
   let food = 0;
   let production = 0;
   for (const t of workedTiles) {
@@ -117,16 +94,11 @@ function buildCityReport(state: GameState, cityId: CityId): CityReport | null {
 
   const foodEaten = city.population * CITY_RULES.foodPerInhabitant;
   const foodSurplus = food - foodEaten;
-  const foodToGrow =
-    CITY_RULES.growth.base + CITY_RULES.growth.perInhabitant * (city.population - 1);
+  const foodToGrow = CITY_RULES.growth.base + CITY_RULES.growth.perInhabitant * (city.population - 1);
   const turnsToGrow =
-    foodSurplus > 0
-      ? Math.max(1, Math.ceil(Math.max(1, foodToGrow - city.foodStored) / foodSurplus))
-      : null;
+    foodSurplus > 0 ? Math.max(1, Math.ceil(Math.max(1, foodToGrow - city.foodStored) / foodSurplus)) : null;
   const turnsToStarve =
-    foodSurplus < 0 && city.population > 1
-      ? Math.floor(city.foodStored / -foodSurplus) + 1
-      : null;
+    foodSurplus < 0 && city.population > 1 ? Math.floor(city.foodStored / -foodSurplus) + 1 : null;
 
   const productionCost = city.producing ? itemCost(city.producing) : null;
   const blocked =
@@ -135,26 +107,14 @@ function buildCityReport(state: GameState, cityId: CityId): CityReport | null {
       ? 'NeedsPopulation'
       : null;
   const turnsToComplete =
-    city.producing !== null &&
-    productionCost !== null &&
-    blocked === null &&
-    production > 0
+    city.producing !== null && productionCost !== null && blocked === null && production > 0
       ? Math.max(1, Math.ceil(Math.max(0, productionCost - city.productionStored) / production))
       : null;
 
   return {
-    cityId: city.id,
-    workedTiles,
-    workableTiles,
-    yield: { food, production },
-    foodEaten,
-    foodSurplus,
-    foodToGrow,
-    turnsToGrow,
-    turnsToStarve,
-    productionCost,
-    turnsToComplete,
-    blocked,
+    cityId: city.id, workedTiles, workableTiles, yield: { food, production },
+    foodEaten, foodSurplus, foodToGrow, turnsToGrow, turnsToStarve,
+    productionCost, turnsToComplete, blocked,
   };
 }
 
@@ -163,26 +123,13 @@ function getWorkOptions(state: GameState, unitId: UnitId): WorkOption[] {
   if (!unit || !realEngine.unitTypeInfo(unit.type).doesWork) return [];
   if (unit.movesLeft <= 0 || unit.skipped || unit.destination !== null) return [];
   const tile = state.map.tiles[unit.tile];
-  if (!tile || tile.owner !== unit.owner) return [];
-  if (state.cities.some((c) => c.tile === unit.tile)) return [];
+  if (!tile || tile.owner !== unit.owner || state.cities.some((c) => c.tile === unit.tile)) return [];
+  if (tile.vegetation !== 'none') return [{ work: 'clear', turns: CLEARING_TURNS[tile.vegetation] }];
 
-  const options: WorkOption[] = [];
-  if (tile.vegetation !== 'none') {
-    options.push({ work: 'clear', turns: CLEARING_TURNS[tile.vegetation] });
-    return options;
-  }
-
-  for (const imp of ALL_IMPROVEMENTS) {
+  return ALL_IMPROVEMENTS.filter((imp) => {
     const rule = IMPROVEMENT_RULES[imp];
-    if (
-      tile.improvement !== imp &&
-      rule.terrains.includes(tile.terrain) &&
-      rule.reliefs.includes(tile.relief)
-    ) {
-      options.push({ work: imp, turns: rule.turns });
-    }
-  }
-  return options;
+    return tile.improvement !== imp && rule.terrains.includes(tile.terrain) && rule.reliefs.includes(tile.relief);
+  }).map((work) => ({ work, turns: IMPROVEMENT_RULES[work].turns }));
 }
 
 function simulateTurnLife(baseState: GameState): { state: GameState; events: GameEvent[] } {
@@ -201,19 +148,12 @@ function simulateTurnLife(baseState: GameState): { state: GameState; events: Gam
         unit.work = null;
         unit.movesLeft = realEngine.unitTypeInfo(unit.type).moves;
         unit.skipped = false;
-        events.push({
-          type: 'WorkCompleted',
-          player: unit.owner,
-          unitId: unit.id,
-          tile: unit.tile,
-          work: doneWork,
-        });
+        events.push({ type: 'WorkCompleted', player: unit.owner, unitId: unit.id, tile: unit.tile, work: doneWork });
       }
     }
   });
 
-  const cityIds = state.cities.map((c) => c.id).sort((a, b) => a - b);
-  for (const cityId of cityIds) {
+  for (const cityId of state.cities.map((c) => c.id).sort((a, b) => a - b)) {
     const report = buildCityReport(state, cityId);
     if (!report) continue;
     state = produce(state, (draft) => {
@@ -224,22 +164,12 @@ function simulateTurnLife(baseState: GameState): { state: GameState; events: Gam
       if (city.foodStored >= report.foodToGrow) {
         city.foodStored -= report.foodToGrow;
         city.population += 1;
-        events.push({
-          type: 'CityGrew',
-          player: city.owner,
-          cityId: city.id,
-          population: city.population,
-        });
+        events.push({ type: 'CityGrew', player: city.owner, cityId: city.id, population: city.population });
       } else if (city.foodStored < 0) {
         city.foodStored = 0;
         if (city.population > 1) {
           city.population -= 1;
-          events.push({
-            type: 'CityStarved',
-            player: city.owner,
-            cityId: city.id,
-            population: city.population,
-          });
+          events.push({ type: 'CityStarved', player: city.owner, cityId: city.id, population: city.population });
         }
       }
 
@@ -254,54 +184,34 @@ function simulateTurnLife(baseState: GameState): { state: GameState; events: Gam
           let madeUnitId: UnitId | null = null;
           if (finished.kind === 'unit') {
             const info = realEngine.unitTypeInfo(finished.unitType);
-            if (info.populationCost > 0 && city.population > info.populationCost) {
-              city.population -= info.populationCost;
-            }
+            if (info.populationCost > 0 && city.population > info.populationCost) city.population -= info.populationCost;
             madeUnitId = draft.nextUnitId++;
             draft.units.push({
-              id: madeUnitId,
-              type: finished.unitType,
-              owner: city.owner,
-              tile: city.tile,
-              movesLeft: info.moves,
-              destination: null,
-              skipped: false,
-              work: null,
+              id: madeUnitId, type: finished.unitType, owner: city.owner, tile: city.tile,
+              movesLeft: info.moves, destination: null, skipped: false, work: null,
             });
           } else if (!city.buildings.includes(finished.building)) {
             city.buildings.push(finished.building);
           }
-          events.push({
-            type: 'ProductionCompleted',
-            player: city.owner,
-            cityId: city.id,
-            item: finished,
-            unitId: madeUnitId,
-          });
+          events.push({ type: 'ProductionCompleted', player: city.owner, cityId: city.id, item: finished, unitId: madeUnitId });
         }
       }
 
       const grid = { width: draft.map.width, height: draft.map.height };
       const ring1 = new Set(tilesInRange(grid, city.tile, 1));
       const inRadius = tilesInRange(grid, city.tile, CITY_RULES.radius);
-      const extraOwned = inRadius.filter(
-        (t) => !ring1.has(t) && draft.map.tiles[t]?.owner === city.owner,
-      ).length;
+      const extraOwned = inRadius.filter((t) => !ring1.has(t) && draft.map.tiles[t]?.owner === city.owner).length;
       const borderCost = CITY_RULES.borderCost.base + CITY_RULES.borderCost.perTile * extraOwned;
-      city.borderProgress +=
-        CITY_RULES.borderGain.perTurn + CITY_RULES.borderGain.perInhabitant * city.population;
+      city.borderProgress += CITY_RULES.borderGain.perTurn + CITY_RULES.borderGain.perInhabitant * city.population;
       if (city.borderProgress >= borderCost) {
         const free = inRadius.filter(
-          (t) =>
-            draft.map.tiles[t]?.owner === null &&
-            neighbors(grid, t).some((n) => draft.map.tiles[n]?.owner === city.owner),
+          (t) => draft.map.tiles[t]?.owner === null && neighbors(grid, t).some((n) => draft.map.tiles[n]?.owner === city.owner),
         );
         if (free.length > 0) {
           free.sort((a, b) => {
             const ya = realEngine.tileYield(draft, a);
             const yb = realEngine.tileYield(draft, b);
-            const diff = yb.food + yb.production - (ya.food + ya.production);
-            return diff !== 0 ? diff : a - b;
+            return (yb.food + yb.production) - (ya.food + ya.production) || a - b;
           });
           const claimed = free[0]!;
           draft.map.tiles[claimed]!.owner = city.owner;
@@ -311,16 +221,13 @@ function simulateTurnLife(baseState: GameState): { state: GameState; events: Gam
       }
     });
   }
-
   return { state, events };
 }
 
 export const doublure: EngineApi = {
   ...realEngine,
-
-  cityReport(state: GameState, cityId: CityId): CityReport | null {
-    return buildCityReport(state, cityId);
-  },
+  cityReport: (state, cityId) => buildCityReport(state, cityId),
+  workOptions: (state, unitId) => getWorkOptions(state, unitId),
 
   productionOptions(state: GameState, cityId: CityId): ProductionOption[] {
     const city = state.cities.find((c) => c.id === cityId);
@@ -328,34 +235,23 @@ export const doublure: EngineApi = {
     if (!city || !report) return [];
     const items: ProductionItem[] = [
       ...ALL_UNITS.map((unitType): ProductionItem => ({ kind: 'unit', unitType })),
-      ...ALL_BUILDINGS.filter((b) => !city.buildings.includes(b)).map(
-        (building): ProductionItem => ({ kind: 'building', building }),
-      ),
+      ...ALL_BUILDINGS.filter((b) => !city.buildings.includes(b)).map((building): ProductionItem => ({ kind: 'building', building })),
     ];
     return items
       .map((item) => {
         const cost = itemCost(item);
-        const rem = Math.max(0, cost - city.productionStored);
-        const turns =
-          report.yield.production > 0 ? Math.max(1, Math.ceil(rem / report.yield.production)) : null;
+        const turns = report.yield.production > 0 ? Math.max(1, Math.ceil(Math.max(0, cost - city.productionStored) / report.yield.production)) : null;
         return { item, cost, turns };
       })
       .sort((a, b) => a.cost - b.cost);
   },
 
-  workOptions(state: GameState, unitId: UnitId): WorkOption[] {
-    return getWorkOptions(state, unitId);
-  },
-
   legalCommands(state: GameState, unitId: UnitId): Command[] {
     const base = realEngine.legalCommands(state, unitId);
-    const works = getWorkOptions(state, unitId).map(
-      (opt): Command => ({ type: 'StartWork', unitId, work: opt.work }),
-    );
+    const works = getWorkOptions(state, unitId).map((opt): Command => ({ type: 'StartWork', unitId, work: opt.work }));
     if (works.length === 0) return base;
     const skipIdx = base.findIndex((c) => c.type === 'SkipUnit');
-    if (skipIdx === -1) return [...base, ...works];
-    return [...base.slice(0, skipIdx), ...works, ...base.slice(skipIdx)];
+    return skipIdx === -1 ? [...base, ...works] : [...base.slice(0, skipIdx), ...works, ...base.slice(skipIdx)];
   },
 
   applyCommand(state: GameState, playerId: PlayerId, command: Command): CommandResult {
@@ -364,15 +260,12 @@ export const doublure: EngineApi = {
       const unit = state.units.find((u) => u.id === command.unitId);
       if (!unit) return { ok: false, reason: 'UnknownUnit' };
       if (unit.owner !== playerId) return { ok: false, reason: 'NotYourUnit' };
-      if (unit.movesLeft <= 0 || unit.skipped || unit.destination !== null) {
-        return { ok: false, reason: 'NoMovesLeft' };
-      }
+      if (unit.movesLeft <= 0 || unit.skipped || unit.destination !== null) return { ok: false, reason: 'NoMovesLeft' };
       if (!realEngine.unitTypeInfo(unit.type).doesWork) return { ok: false, reason: 'CannotWork' };
       const tile = state.map.tiles[unit.tile];
       if (!tile || tile.owner !== playerId) return { ok: false, reason: 'NotYourTerritory' };
       const opt = getWorkOptions(state, unit.id).find((o) => o.work === command.work);
       if (!opt) return { ok: false, reason: 'BadWorkSite' };
-
       const nextState = produce(state, (draft) => {
         const target = draft.units.find((u) => u.id === unit.id);
         if (target) {
@@ -383,20 +276,19 @@ export const doublure: EngineApi = {
       return { ok: true, state: nextState, events: [] };
     }
 
-    let preparedState = state;
+    let prepared = state;
     if ('unitId' in command) {
-      const u = state.units.find((candidate) => candidate.id === command.unitId);
+      const u = state.units.find((c) => c.id === command.unitId);
       if (u && u.owner === playerId && u.work !== null && u.movesLeft > 0) {
-        preparedState = produce(state, (draft) => {
-          const target = draft.units.find((candidate) => candidate.id === command.unitId);
+        prepared = produce(state, (draft) => {
+          const target = draft.units.find((c) => c.id === command.unitId);
           if (target) target.work = null;
         });
       }
     }
 
-    const res = realEngine.applyCommand(preparedState, playerId, command);
+    const res = realEngine.applyCommand(prepared, playerId, command);
     if (!res.ok || command.type !== 'EndTurn') return res;
-
     const life = simulateTurnLife(res.state);
     return { ok: true, state: life.state, events: [...res.events, ...life.events] };
   },
