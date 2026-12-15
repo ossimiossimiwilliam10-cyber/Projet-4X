@@ -74,7 +74,7 @@ jeu pourra devenir une application de bureau plus tard, sans tout refaire.
 | Étape | Ce qu'elle apporte | Qui |
 | :--- | :--- | :--- |
 | **F0** | Le socle : ce dossier, l'outillage, cette vision, les règles des agents | Claude, le 15/12/2026 |
-| **F1** | Les fondations : la carte en hexagones, les unités, les villes, les tours, le brouillard, la sauvegarde, un adversaire simple | À deux, en même temps : Codex le moteur, Antigravity l'affichage et l'interface ; Claude a écrit le contrat entre les deux |
+| **F1** | Les fondations : la carte en hexagones, les unités, les villes, les tours, le brouillard, la sauvegarde, un adversaire simple | À deux, en même temps : Codex le moteur, Antigravity l'affichage et l'interface, sur un contrat écrit par Claude ; réunies et intégrées par Claude le 15/12/2026 |
 | F2 | Les villes vivent : nourriture, production, croissance, territoire, aménagements | à attribuer |
 | F3 | La guerre, et une IA qui joue vraiment | à attribuer |
 | F4 | Les technologies et les ères | à attribuer |
