@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState } from './contract';
-import { applyCommand } from './commands';
+import { applyCommand, legalCommands, unitsAwaitingOrders } from './commands';
 import { advanceCities, citiesAwaitingOrders, cityReport, newCityFields, productionOptions, tileYield, workOptions } from './cities';
 import { engine } from './index';
 import { deserialize, serialize } from './save';
@@ -203,6 +203,75 @@ describe('city reports and tile selection (F2)', () => {
     state.cities = [{ id: 1, owner: 0, name: 'Essai', tile: 31, founded: 1, ...newCityFields() }];
     expect(workOptions(state, 1)).toEqual([]);
     expect(workOptions(state, 99)).toEqual([]);
+  });
+
+  it('adds worker jobs to legal commands and returns every new work refusal', () => {
+    const worker = makeState({ units: [{ id: 1, type: 'workers', tile: 31 }] });
+    worker.map.tiles[31]!.owner = 0;
+    expect(legalCommands(worker, 1)).toContainEqual({ type: 'StartWork', unitId: 1, work: 'farm' });
+    expect(unitsAwaitingOrders(worker, 0)).toEqual([1]);
+    expect(applyCommand(makeState({ units: [{ id: 1, type: 'scout' }] }), 0, { type: 'StartWork', unitId: 1, work: 'farm' }))
+      .toEqual({ ok: false, reason: 'CannotWork' });
+
+    const foreign = makeState({ units: [{ id: 1, type: 'workers', tile: 31 }] });
+    foreign.map.tiles[31]!.owner = 1;
+    expect(applyCommand(foreign, 0, { type: 'StartWork', unitId: 1, work: 'farm' }))
+      .toEqual({ ok: false, reason: 'NotYourTerritory' });
+    expect(applyCommand(worker, 0, { type: 'StartWork', unitId: 1, work: 'mine' }))
+      .toEqual({ ok: false, reason: 'BadWorkSite' });
+    expect(applyCommand(makeState({ units: [{ id: 1, type: 'workers', movesLeft: 0, tile: 31 }] }), 0, { type: 'StartWork', unitId: 1, work: 'farm' }))
+      .toEqual({ ok: false, reason: 'NoMovesLeft' });
+  });
+
+  it('starts work, spends movement, completes at the start of the owner’s turn, and can be cancelled', () => {
+    const state = makeState({ units: [{ id: 1, type: 'workers', tile: 31 }] });
+    state.map.tiles[31]!.owner = 0;
+    const started = applyCommand(state, 0, { type: 'StartWork', unitId: 1, work: 'farm' });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    expect(started.state.units[0]).toMatchObject({ movesLeft: 0, work: { work: 'farm', turnsLeft: 5 } });
+    expect(unitsAwaitingOrders(started.state, 0)).toEqual([]);
+    let current = started.state;
+    for (let turn = 0; turn < 4; turn++) {
+      const ended = applyCommand(current, 0, { type: 'EndTurn' });
+      if (!ended.ok) throw new Error(`Unexpected refusal: ${ended.reason}`);
+      current = ended.state;
+    }
+    expect(current.units[0]?.work?.turnsLeft).toBe(1);
+    const finished = applyCommand(current, 0, { type: 'EndTurn' });
+    expect(finished.ok).toBe(true);
+    if (!finished.ok) return;
+    expect(finished.state.map.tiles[31]?.improvement).toBe('farm');
+    expect(finished.state.units[0]).toMatchObject({ movesLeft: 2, work: null });
+    expect(finished.events).toContainEqual({ type: 'WorkCompleted', player: 0, unitId: 1, tile: 31, work: 'farm' });
+
+    const working = structuredClone(finished.state);
+    const unit = working.units[0];
+    if (unit === undefined) throw new Error('Missing fixture worker');
+    unit.work = { work: 'mine', turnsLeft: 4 };
+    const moved = applyCommand(working, 0, { type: 'MoveUnit', unitId: 1, to: 32 });
+    expect(moved.ok).toBe(true);
+    if (moved.ok) {
+      expect(moved.state.units[0]?.work).toBeNull();
+      expect(moved.state.map.tiles[31]?.improvement).toBe('farm');
+    }
+  });
+
+  it('finishes a cleared tile before the city calculates this turn’s yield', () => {
+    const state = cityFixture();
+    const center = state.cities[0]?.tile ?? 0;
+    const field = center + 1;
+    owned(state, [field]);
+    state.units = [{ id: 1, type: 'workers', owner: 0, tile: field, movesLeft: 0, destination: null, skipped: false, work: { work: 'farm', turnsLeft: 1 } }];
+    const before = cityReport(state, 1);
+    expect(before?.yield.food).toBe(4);
+    const ended = engine.applyCommand(state, 0, { type: 'EndTurn' });
+    expect(ended.ok).toBe(true);
+    if (!ended.ok) return;
+    expect(ended.state.map.tiles[field]?.improvement).toBe('farm');
+    expect(cityReport(ended.state, 1)?.yield.food).toBe(5);
+    expect(ended.events[0]).toEqual({ type: 'TurnStarted', turn: 2 });
+    expect(ended.events).toContainEqual({ type: 'WorkCompleted', player: 0, unitId: 1, tile: field, work: 'farm' });
   });
 });
 
