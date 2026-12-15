@@ -140,7 +140,7 @@ function classifyLand(coldness: number, wetness: number, woods: number, ridge: n
       vegetation = 'forest';
     }
   }
-  return { terrain, relief, vegetation, owner: null };
+  return { terrain, relief, vegetation, owner: null, improvement: null };
 }
 
 export function generateMap({ seed, size, landRatio = 0.3 }: GenerateMapOptions): GameMap {
@@ -179,7 +179,7 @@ export function generateMap({ seed, size, landRatio = 0.3 }: GenerateMapOptions)
 
   const tiles: Tile[] = Array.from({ length: total }, (_, index) => {
     const coastal = !land.has(index) && neighbors(grid, index).some((next) => land.has(next));
-    return { terrain: coastal ? 'coast' : 'ocean', relief: 'flat', vegetation: 'none', owner: null };
+    return { terrain: coastal ? 'coast' : 'ocean', relief: 'flat', vegetation: 'none', owner: null, improvement: null };
   });
   landTiles.forEach((index, position) => {
     const jitter = (0.75 * noise(0x6a09e667, index) + 0.25 * noise(0x5be0cd19, index, patches) - 0.5) * WORLD.bandJitter;

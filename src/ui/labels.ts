@@ -16,12 +16,14 @@ export const UNIT_TYPE_LABELS: Record<UnitType, string> = {
   settlers: 'Pionniers',
   scout: 'Éclaireur',
   militia: 'Milice',
+  workers: 'Ouvriers',
 };
 
 export const UNIT_SYMBOLS: Record<UnitType, string> = {
   settlers: 'P',
   scout: 'É',
   militia: 'M',
+  workers: 'O',
 };
 
 export const TERRAIN_LABELS: Record<Terrain, string> = {
@@ -64,6 +66,12 @@ export const REFUSAL_MESSAGES: Record<RefusalReason, string> = {
   CannotFoundCity: 'Cette unité ne peut pas fonder de ville.',
   BadCitySite: 'Impossible de fonder une ville sur ce terrain.',
   TooCloseToCity: 'Une autre ville est trop proche (3 cases ou moins).',
+  UnknownCity: 'Cette ville est introuvable.',
+  NotYourCity: 'Cette ville ne vous appartient pas.',
+  CannotProduce: 'Cette ville ne peut pas produire cela.',
+  CannotWork: 'Cette unité ne sait pas aménager le terrain.',
+  BadWorkSite: 'Ce travail est impossible sur cette case.',
+  NotYourTerritory: 'Les ouvriers ne travaillent que sur votre territoire.',
 };
 
 export const DEFAULT_REFUSAL_MESSAGE = 'Ordre refusé.';
@@ -97,6 +105,12 @@ export function formatLegalCommandLabel(command: Command): string {
       return 'Fin du tour';
     case 'MoveUnit':
       return 'Déplacer';
+    case 'StartWork':
+      return command.work === 'farm' ? 'Bâtir une ferme' : command.work === 'mine' ? 'Creuser une mine' : 'Défricher';
+    case 'SetProduction':
+      return 'Choisir la production';
+    case 'SetCityFocus':
+      return "Changer l'orientation";
   }
 }
 
@@ -109,6 +123,9 @@ export function formatLegalCommandShortcut(command: Command): string | null {
     case 'EndTurn':
       return 'Entrée';
     case 'MoveUnit':
+    case 'StartWork':
+    case 'SetProduction':
+    case 'SetCityFocus':
       return null;
   }
 }

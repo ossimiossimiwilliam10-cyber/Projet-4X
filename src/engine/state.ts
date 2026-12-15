@@ -6,7 +6,8 @@ import { PEOPLES } from './rules/peoples';
 import { UNIT_RULES } from './rules/units';
 import { updateVisibility } from './fog';
 
-export const SAVE_VERSION = 1;
+/** 2 since F2: tiles have improvements, units works, cities their life. `deserialize` upgrades version 1. */
+export const SAVE_VERSION = 2;
 
 function shuffledPeople(seed: number): { indices: number[]; rng: number } {
   const indices = PEOPLES.map((_, index) => index);
@@ -52,6 +53,7 @@ export function newGame(options: NewGameOptions): GameState {
         movesLeft: UNIT_RULES[type].moves,
         destination: null,
         skipped: false,
+        work: null,
       });
       nextUnitId++;
     }

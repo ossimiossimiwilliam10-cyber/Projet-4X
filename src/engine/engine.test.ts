@@ -13,6 +13,7 @@ import { UNIT_RULES } from './rules/units';
 import { makeState } from './test-utils';
 import { chooseAiCommand } from './ai/basic';
 import { PEOPLES } from './rules/peoples';
+import { newCityFields } from './cities';
 
 function tileAt(state: GameState, col: number, row: number): TileIndex {
   const index = toIndex(state.map, col, row);
@@ -38,9 +39,10 @@ describe('terrain and unit rules', () => {
     expect(tileBlocksSight('flat', 'jungle')).toBe(true);
     expect(tileBlocksSight('flat', 'marsh')).toBe(false);
     expect(UNIT_RULES).toEqual({
-      settlers: { moves: 2, sight: 2, foundsCity: true },
-      scout: { moves: 3, sight: 3, foundsCity: false },
-      militia: { moves: 2, sight: 2, foundsCity: false },
+      settlers: { moves: 2, sight: 2, foundsCity: true, doesWork: false, cost: 35, populationCost: 1 },
+      scout: { moves: 3, sight: 3, foundsCity: false, doesWork: false, cost: 15, populationCost: 0 },
+      militia: { moves: 2, sight: 2, foundsCity: false, doesWork: false, cost: 20, populationCost: 0 },
+      workers: { moves: 2, sight: 2, foundsCity: false, doesWork: true, cost: 25, populationCost: 0 },
     });
   });
 });
@@ -184,7 +186,7 @@ describe('command validation and effects', () => {
     expectRefusal(applyCommand(badSite, 0, { type: 'FoundCity', unitId: 1 }), 'BadCitySite');
 
     const close = makeState();
-    close.cities.push({ id: 1, owner: 1, name: 'Riveclaire', tile: tileAt(close, 4, 3), founded: 1 });
+    close.cities.push({ id: 1, owner: 1, name: 'Riveclaire', tile: tileAt(close, 4, 3), founded: 1, ...newCityFields() });
     expectRefusal(applyCommand(close, 0, { type: 'FoundCity', unitId: 1 }), 'TooCloseToCity');
   });
 
@@ -251,7 +253,7 @@ describe('command validation and effects', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.state.units).toHaveLength(0);
-    expect(result.state.cities).toEqual([{ id: 1, owner: 0, name: 'Aubéclat', tile: center, founded: 1 }]);
+    expect(result.state.cities).toEqual([{ id: 1, owner: 0, name: 'Aubéclat', tile: center, founded: 1, ...newCityFields() }]);
     expect(result.state.map.tiles.filter((tile) => tile.owner === 0)).toHaveLength(6);
     expect(result.state.map.tiles[tileAt(state, 4, 3)]?.owner).toBe(1);
     expect(result.events).toEqual([{ type: 'CityFounded', player: 0, cityId: 1 }]);
@@ -317,7 +319,8 @@ describe('new games and saves', () => {
     expect(restored).toEqual({ ok: true, state: JSON.parse(text) as GameState });
     if (restored.ok) expect(serialize(restored.state)).toBe(text);
     expect(deserialize('{')).toEqual({ ok: false, reason: 'Unreadable' });
-    expect(deserialize('{"version":99}')).toEqual({ ok: false, reason: 'WrongVersion', found: 99, expected: 1 });
+    expect(deserialize('{"version":99}')).toEqual({ ok: false, reason: 'WrongVersion', found: 99, expected: 2 });
+    expect(deserialize('{"version":2,"map":[]}')).toEqual({ ok: false, reason: 'Unreadable' });
     expect(deserialize('{"version":1,"map":[]}')).toEqual({ ok: false, reason: 'Unreadable' });
   });
 

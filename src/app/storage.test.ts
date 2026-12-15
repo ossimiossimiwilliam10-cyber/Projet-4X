@@ -83,12 +83,12 @@ describe('storage (compressed browser persistence)', () => {
       ok: false,
       reason: 'WrongVersion',
       found: 42,
-      expected: 1,
+      expected: 2,
     });
     if (!wrongVersion.ok) {
       const msg = formatLoadError(wrongVersion);
       expect(msg).toContain('v42');
-      expect(msg).toContain('v1');
+      expect(msg).toContain('v2');
     }
   });
 });

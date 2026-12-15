@@ -68,6 +68,7 @@ describe('UnitPanel', () => {
       movesLeft: 2,
       destination: null,
       skipped: false,
+      work: null,
     };
     const legalCommands: Command[] = [
       { type: 'FoundCity', unitId: 11 },
@@ -78,7 +79,7 @@ describe('UnitPanel', () => {
     render(
       <UnitPanel
         unit={unit}
-        unitInfo={{ moves: 2, sight: 2, foundsCity: true }}
+        unitInfo={{ moves: 2, sight: 2, foundsCity: true, doesWork: false, cost: 35, populationCost: 1 }}
         legalCommands={legalCommands}
         onCommand={onCommand}
       />,
@@ -126,7 +127,22 @@ describe('Refusal messages and fog-filtered event feed', () => {
     const state = engine.newGame({ seed: 55, mapSize: 'small', opponents: 1 });
     const aiCityState = {
       ...state,
-      cities: [{ id: 9, owner: 1, name: 'Cité Cachée', tile: 0, founded: 1 }],
+      cities: [
+        {
+          id: 9,
+          owner: 1,
+          name: 'Cité Cachée',
+          tile: 0,
+          founded: 1,
+          population: 1,
+          foodStored: 0,
+          productionStored: 0,
+          producing: null,
+          buildings: [],
+          focus: 'balanced' as const,
+          borderProgress: 0,
+        },
+      ],
     };
     aiCityState.players = state.players.map((p, idx) =>
       idx === 0

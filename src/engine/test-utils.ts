@@ -1,4 +1,5 @@
-import type { GameState, Tile, Unit, UnitType, Visibility } from './contract';
+import type { GameState, Tile, Unit, UnitType, Visibility, WorkInProgress } from './contract';
+import { SAVE_VERSION } from './state';
 
 export interface FixtureUnit {
   readonly id: number;
@@ -8,6 +9,7 @@ export interface FixtureUnit {
   readonly movesLeft?: number;
   readonly destination?: number | null;
   readonly skipped?: boolean;
+  readonly work?: WorkInProgress | null;
 }
 
 export function makeState(options: {
@@ -24,6 +26,7 @@ export function makeState(options: {
     relief: 'flat',
     vegetation: 'none',
     owner: null,
+    improvement: null,
   }));
   const units: Unit[] = (options.units ?? [{ id: 1 }]).map((unit) => ({
     id: unit.id,
@@ -33,10 +36,11 @@ export function makeState(options: {
     movesLeft: unit.movesLeft ?? 2,
     destination: unit.destination ?? null,
     skipped: unit.skipped ?? false,
+    work: unit.work ?? null,
   }));
   const visibility: Visibility[] = new Array<Visibility>(width * height).fill(options.allVisible === false ? 0 : 2);
   return {
-    version: 1,
+    version: SAVE_VERSION,
     seed: 1,
     rng: 1,
     turn: 1,

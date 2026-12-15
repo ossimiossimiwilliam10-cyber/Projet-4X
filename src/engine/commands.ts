@@ -1,5 +1,7 @@
 import { produce } from 'immer';
 import type {
+  City,
+  CityId,
   Command,
   CommandResult,
   GameEvent,
@@ -18,6 +20,7 @@ import { PEOPLES } from './rules/peoples';
 import { tileMoveCost } from './rules/terrain';
 import { unitTypeInfo } from './rules/units';
 import { updatePlayerVisibility } from './fog';
+import { newCityFields } from './cities';
 
 function refusal(reason: RefusalReason): CommandResult {
   return { ok: false, reason };
@@ -94,7 +97,7 @@ function foundCity(state: GameState, unit: Unit): { state: GameState; event: Gam
   const listedName = people?.cityNames[nameIndex];
   const name = listedName ?? `${player.peopleName} ${nameIndex + 1}`;
   const cityId = state.nextCityId;
-  const city = { id: cityId, owner: unit.owner, name, tile: unit.tile, founded: state.turn };
+  const city: City = { id: cityId, owner: unit.owner, name, tile: unit.tile, founded: state.turn, ...newCityFields() };
   const nextState = produce(state, (draft) => {
     draft.units = draft.units.filter((candidate) => candidate.id !== unit.id);
     draft.cities.push(city);
@@ -109,7 +112,30 @@ function foundCity(state: GameState, unit: Unit): { state: GameState; event: Gam
   return { state: updatePlayerVisibility(nextState, unit.owner), event: { type: 'CityFounded', player: unit.owner, cityId } };
 }
 
-function applyOrder(state: GameState, playerId: PlayerId, command: Exclude<Command, { type: 'EndTurn' }>): CommandResult {
+type CityCommand = Extract<Command, { cityId: CityId }>;
+type UnitCommand = Exclude<Command, { type: 'EndTurn' } | CityCommand>;
+
+function applyCityOrder(state: GameState, playerId: PlayerId, command: CityCommand): CommandResult {
+  const city = state.cities.find((candidate) => candidate.id === command.cityId);
+  if (city === undefined) return refusal('UnknownCity');
+  if (city.owner !== playerId) return refusal('NotYourCity');
+  if (command.type === 'SetProduction') {
+    const item = command.item;
+    if (item !== null && item.kind === 'building' && city.buildings.includes(item.building)) return refusal('CannotProduce');
+    const nextState = produce(state, (draft) => {
+      const target = draft.cities.find((candidate) => candidate.id === city.id);
+      if (target !== undefined) target.producing = item;
+    });
+    return { ok: true, state: nextState, events: [] };
+  }
+  const nextState = produce(state, (draft) => {
+    const target = draft.cities.find((candidate) => candidate.id === city.id);
+    if (target !== undefined) target.focus = command.focus;
+  });
+  return { ok: true, state: nextState, events: [] };
+}
+
+function applyOrder(state: GameState, playerId: PlayerId, command: UnitCommand): CommandResult {
   const unit = state.units.find((candidate) => candidate.id === command.unitId);
   if (unit === undefined) return refusal('UnknownUnit');
   if (unit.owner !== playerId) return refusal('NotYourUnit');
@@ -136,6 +162,11 @@ function applyOrder(state: GameState, playerId: PlayerId, command: Exclude<Comma
     if (plan === null) return refusal('Unreachable');
     const moved = moveUnit(state, unit, command.to, plan);
     return { ok: true, state: moved.state, events: moved.events };
+  }
+
+  if (command.type === 'StartWork') {
+    // F2 skeleton (Claude): Codex writes the works (rules/works.ts) and what they do.
+    return refusal(unitTypeInfo(unit.type).doesWork ? 'BadWorkSite' : 'CannotWork');
   }
 
   if (!unitTypeInfo(unit.type).foundsCity) return refusal('CannotFoundCity');
@@ -213,6 +244,7 @@ function endHumanTurn(state: GameState): CommandResult {
 export function applyCommand(state: GameState, playerId: PlayerId, command: Command): CommandResult {
   if (state.currentPlayer !== playerId || state.players[playerId] === undefined) return refusal('NotYourTurn');
   if (command.type === 'EndTurn') return playerId === 0 ? endHumanTurn(state) : refusal('NotYourTurn');
+  if (command.type === 'SetProduction' || command.type === 'SetCityFocus') return applyCityOrder(state, playerId, command);
   return applyOrder(state, playerId, command);
 }
 
@@ -237,6 +269,6 @@ export function legalCommands(state: GameState, unitId: UnitId): Command[] {
 
 export function unitsAwaitingOrders(state: GameState, playerId: PlayerId): UnitId[] {
   return state.units
-    .filter((unit) => unit.owner === playerId && unit.movesLeft > 0 && !unit.skipped && unit.destination === null)
+    .filter((unit) => unit.owner === playerId && unit.movesLeft > 0 && !unit.skipped && unit.destination === null && unit.work === null)
     .map((unit) => unit.id);
 }

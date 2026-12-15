@@ -3,6 +3,8 @@ import { applyCommand, findPathForUnit, legalCommands, reachableTiles, unitsAwai
 import { newGame } from './state';
 import { deserialize, serialize } from './save';
 import { unitTypeInfo } from './rules/units';
+import { buildingInfo } from './rules/buildings';
+import { cityReport, citiesAwaitingOrders, productionOptions, tileYield, workOptions } from './cities';
 
 export const engine: EngineApi = {
   newGame,
@@ -12,13 +14,30 @@ export const engine: EngineApi = {
   legalCommands,
   unitsAwaitingOrders,
   unitTypeInfo,
+  buildingInfo,
+  tileYield,
+  cityReport,
+  productionOptions,
+  citiesAwaitingOrders,
+  workOptions,
   serialize,
   deserialize,
 };
 
 export type {
+  Building,
+  BuildingInfo,
   City,
+  CityFocus,
   CityId,
+  CityReport,
+  Improvement,
+  ProductionItem,
+  ProductionOption,
+  Work,
+  WorkInProgress,
+  WorkOption,
+  Yield,
   Command,
   CommandResult,
   GameEvent,

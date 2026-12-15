@@ -1,8 +1,8 @@
 /**
  * The contract between the engine and the presentation (src/render, src/ui, src/app).
  *
- * Written by Claude, the project lead, before F1, so that the engine and the presentation can be
- * built at the same time by two people. The engine implements `EngineApi` (src/engine/index.ts).
+ * Written by Claude, the project lead, before F1 and extended before F2, so that the engine and the
+ * presentation can be built at the same time by two people. The engine implements `EngineApi` (src/engine/index.ts).
  * The presentation talks to the engine only through `EngineApi`, and reads the `GameState` it gets
  * back without ever writing it.
  *
@@ -39,6 +39,20 @@ export interface Tile {
   vegetation: Vegetation;
   /** The player whose territory this tile is, or null. */
   owner: PlayerId | null;
+  /** What workers built here (F2), or null. */
+  improvement: Improvement | null;
+}
+
+/** What workers can build on a tile, and leave there (F2). */
+export type Improvement = 'farm' | 'mine';
+
+/** What workers can do on their tile: build an improvement, or clear its forest, jungle or marsh. */
+export type Work = Improvement | 'clear';
+
+/** What a tile gives the city that works it, each turn (F2). */
+export interface Yield {
+  food: number;
+  production: number;
 }
 
 /** small: 60 × 38, standard: 84 × 54, large: 106 × 66. */
@@ -85,7 +99,7 @@ export interface Player {
   citiesFounded: number;
 }
 
-export type UnitType = 'settlers' | 'scout' | 'militia';
+export type UnitType = 'settlers' | 'scout' | 'militia' | 'workers';
 
 /** The rules of a unit type, from the engine's tables. */
 export interface UnitTypeInfo {
@@ -95,6 +109,19 @@ export interface UnitTypeInfo {
   sight: number;
   /** It can found a city, and disappears doing so. */
   foundsCity: boolean;
+  /** It can work tiles: build improvements, clear vegetation (F2). */
+  doesWork: boolean;
+  /** Production a city needs to make one (F2). */
+  cost: number;
+  /** Inhabitants the city loses when it makes one: settlers take people with them (F2). */
+  populationCost: number;
+}
+
+/** A work under way: the unit stays on its tile until it is done. */
+export interface WorkInProgress {
+  work: Work;
+  /** Turns of work left; at 0 the work is done. */
+  turnsLeft: number;
 }
 
 export interface Unit {
@@ -108,7 +135,28 @@ export interface Unit {
   destination: TileIndex | null;
   /** Its owner chose "Passer" this turn: it waits for no order until the next turn. */
   skipped: boolean;
+  /** The work it does on its tile (F2), or null. A working unit awaits no order; a new order ends the work. */
+  work: WorkInProgress | null;
 }
+
+/** A building a city can have (F2). */
+export type Building = 'granary' | 'workshop';
+
+/** The rules of a building, from the engine's tables. */
+export interface BuildingInfo {
+  /** Production a city needs to build it. */
+  cost: number;
+  /** What it adds to the city's yield every turn. */
+  yieldBonus: Yield;
+}
+
+/** What a city can make: a unit, which appears on the city's tile, or a building. */
+export type ProductionItem =
+  | { kind: 'unit'; unitType: UnitType }
+  | { kind: 'building'; building: Building };
+
+/** How a city chooses the tiles its inhabitants work. */
+export type CityFocus = 'balanced' | 'food' | 'production';
 
 export interface City {
   id: CityId;
@@ -117,6 +165,20 @@ export interface City {
   tile: TileIndex;
   /** The turn it was founded. */
   founded: number;
+  /** Its inhabitants, from 1. Each one works a tile and eats food (F2). */
+  population: number;
+  /** Food stored toward the next inhabitant. */
+  foodStored: number;
+  /** Production stored toward what it makes. It is kept when the city changes what it makes. */
+  productionStored: number;
+  /** What it makes, or null: the city then awaits an order. */
+  producing: ProductionItem | null;
+  /** Its buildings, in the order they were built. */
+  buildings: Building[];
+  /** How it chooses the tiles it works. */
+  focus: CityFocus;
+  /** Progress toward the next tile of its territory. */
+  borderProgress: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -151,6 +213,12 @@ export type Command =
   | { type: 'FoundCity'; unitId: UnitId }
   /** Leave the unit alone for this turn ("Passer"). */
   | { type: 'SkipUnit'; unitId: UnitId }
+  /** Workers start a work on their tile; it ends their movement for this turn (F2). */
+  | { type: 'StartWork'; unitId: UnitId; work: Work }
+  /** Choose what a city makes; null for nothing (F2). */
+  | { type: 'SetProduction'; cityId: CityId; item: ProductionItem | null }
+  /** Choose how a city picks the tiles it works (F2). */
+  | { type: 'SetCityFocus'; cityId: CityId; focus: CityFocus }
   /** The player has finished: the AIs play, then a new turn begins. */
   | { type: 'EndTurn' };
 
@@ -175,7 +243,19 @@ export type RefusalReason =
   /** A city needs a tile of passable land. */
   | 'BadCitySite'
   /** Another city stands 3 tiles away or closer. */
-  | 'TooCloseToCity';
+  | 'TooCloseToCity'
+  /** No city has this id (F2). */
+  | 'UnknownCity'
+  /** The city belongs to another player. */
+  | 'NotYourCity'
+  /** The city cannot make this: a building it already has. */
+  | 'CannotProduce'
+  /** This unit type cannot work tiles. */
+  | 'CannotWork'
+  /** This work cannot be done on this tile: wrong ground, already built, nothing to clear… */
+  | 'BadWorkSite'
+  /** Workers only work tiles of their own territory. */
+  | 'NotYourTerritory';
 
 /** What happened, for the interface (and, later, the sound). */
 export type GameEvent =
@@ -188,7 +268,17 @@ export type GameEvent =
   /** A move of several turns stopped before arriving, its way blocked: the unit awaits orders. */
   | { type: 'MoveInterrupted'; player: PlayerId; unitId: UnitId }
   /** A new turn begins for everyone. */
-  | { type: 'TurnStarted'; turn: number };
+  | { type: 'TurnStarted'; turn: number }
+  /** A city has one more inhabitant (F2). */
+  | { type: 'CityGrew'; player: PlayerId; cityId: CityId; population: number }
+  /** A city ran out of food and lost an inhabitant. */
+  | { type: 'CityStarved'; player: PlayerId; cityId: CityId; population: number }
+  /** A city finished what it was making; `unitId` is the unit it made, if any. It now awaits an order. */
+  | { type: 'ProductionCompleted'; player: PlayerId; cityId: CityId; item: ProductionItem; unitId: UnitId | null }
+  /** A city's territory took one more tile. */
+  | { type: 'TerritoryExpanded'; player: PlayerId; cityId: CityId; tile: TileIndex }
+  /** Workers finished their work; they await orders again. */
+  | { type: 'WorkCompleted'; player: PlayerId; unitId: UnitId; tile: TileIndex; work: Work };
 
 export type CommandResult =
   | { ok: true; state: GameState; events: GameEvent[] }
@@ -211,6 +301,48 @@ export interface PathPlan {
   /** For each tile of `tiles`, the turn the unit gets there: 1 = this turn, 2 = the next one… */
   turnAt: number[];
   /** Turns needed to arrive: the last value of `turnAt`. */
+  turns: number;
+}
+
+/** Everything the city panel shows about one city (F2). */
+export interface CityReport {
+  cityId: CityId;
+  /** The tiles it works this turn: its own tile first, then one per inhabitant. */
+  workedTiles: TileIndex[];
+  /** The tiles it could work: its own territory within 2 tiles of it, its own tile included. */
+  workableTiles: TileIndex[];
+  /** All it gathers each turn: its worked tiles, plus its buildings. */
+  yield: Yield;
+  /** Food its inhabitants eat each turn. */
+  foodEaten: number;
+  /** `yield.food - foodEaten`: above 0 the city grows, below 0 it starves. */
+  foodSurplus: number;
+  /** Food needed for the next inhabitant. */
+  foodToGrow: number;
+  /** Turns until the next inhabitant; null if the surplus is 0 or less. */
+  turnsToGrow: number | null;
+  /** Turns until it loses an inhabitant to hunger; null if it does not starve. */
+  turnsToStarve: number | null;
+  /** Cost of what it makes; null if it makes nothing. */
+  productionCost: number | null;
+  /** Turns until it finishes; null if it makes nothing, produces nothing or is blocked. */
+  turnsToComplete: number | null;
+  /** Why it cannot finish now, or null: settlers need an inhabitant to spare. */
+  blocked: 'NeedsPopulation' | null;
+}
+
+/** Something a city can make now, for the production list (F2). */
+export interface ProductionOption {
+  item: ProductionItem;
+  cost: number;
+  /** Turns it would take with what the city produces now; null if it produces nothing. */
+  turns: number | null;
+}
+
+/** A work some workers can start on their tile now (F2). */
+export interface WorkOption {
+  work: Work;
+  /** Turns of work it takes on this tile. */
   turns: number;
 }
 
@@ -239,12 +371,24 @@ export interface EngineApi {
   reachableTiles(state: GameState, unitId: UnitId): TileIndex[];
   /** The path the unit would take to a tile, with what its owner knows of the map; null if none. */
   findPath(state: GameState, unitId: UnitId, to: TileIndex): PathPlan | null;
-  /** The orders this unit can take now, moves apart: 'FoundCity', 'SkipUnit'. */
+  /** The orders this unit can take now, moves apart: 'FoundCity', 'StartWork', 'SkipUnit'. */
   legalCommands(state: GameState, unitId: UnitId): Command[];
   /** The player's units still waiting for an order this turn, always in the same order (Tab). */
   unitsAwaitingOrders(state: GameState, playerId: PlayerId): UnitId[];
   /** The rules of a unit type. */
   unitTypeInfo(type: UnitType): UnitTypeInfo;
+  /** The rules of a building (F2). */
+  buildingInfo(building: Building): BuildingInfo;
+  /** What a tile gives its city each turn, its improvement counted, and the city bonus on a city's own tile (F2). */
+  tileYield(state: GameState, tile: TileIndex): Yield;
+  /** Everything the city panel shows about a city; null if no city has this id (F2). */
+  cityReport(state: GameState, cityId: CityId): CityReport | null;
+  /** What the city can make now, cheapest first (F2). */
+  productionOptions(state: GameState, cityId: CityId): ProductionOption[];
+  /** The player's cities that make nothing, always in the same order (F2). */
+  citiesAwaitingOrders(state: GameState, playerId: PlayerId): CityId[];
+  /** The works these workers can start on their tile now, with the turns each takes (F2). */
+  workOptions(state: GameState, unitId: UnitId): WorkOption[];
   /** The whole game as text (JSON). */
   serialize(state: GameState): string;
   /** Reads a saved game back; `deserialize(serialize(state))` gives the same state. */
