@@ -14,7 +14,8 @@ import type {
 } from '../engine/contract';
 
 // The words of a life (F3), shared by the person panel (Antigravity) and the calendar and chronicle
-// (DeepSeek). Add the words you need in your own files; change these only with Claude.
+// (DeepSeek). Add the words you need in your own files; change these only with Claude. The game
+// speaks to the player with « vous », as since F1.
 
 /** The months, from the first (spring) to the twelfth (winter). */
 export const MONTH_NAMES: readonly string[] = [
@@ -85,7 +86,7 @@ export const TRAIT_LABELS: Readonly<Record<TraitId, Readonly<Record<Sex, string>
 
 /** How a person is related to the character, by the person's sex. */
 export const KINSHIP_LABELS: Readonly<Record<Kinship, Readonly<Record<Sex, string>>>> = {
-  self: { female: 'Toi', male: 'Toi' },
+  self: { female: 'Vous', male: 'Vous' },
   spouse: { female: 'Épouse', male: 'Époux' },
   parent: { female: 'Mère', male: 'Père' },
   child: { female: 'Fille', male: 'Fils' },
@@ -126,12 +127,12 @@ export const EVENT_KIND_LABELS: Readonly<Record<EventKind, string>> = {
 
 /** Why the engine refused an order of the life. */
 export const LIFE_REFUSAL_LABELS: Readonly<Record<LifeRefusal, string>> = {
-  NoCharacter: 'Ta lignée s’est éteinte : il n’y a plus personne à incarner.',
+  NoCharacter: 'Votre lignée s’est éteinte : il n’y a plus personne à incarner.',
   UnknownPerson: 'Cette personne n’est plus là.',
   NotOfAge: 'Trop jeune pour se marier.',
   AlreadyMarried: 'L’un de vous deux est déjà marié.',
   NotEligible: 'Ce mariage est impossible : une autre ville, un parent trop proche ou trop d’écart d’âge.',
-  NotAnHeir: 'Seul un descendant vivant peut être ton héritier.',
+  NotAnHeir: 'Seul un descendant vivant peut être votre héritier.',
   InvalidCap: 'Ce cap n’existe pas.',
   InvalidStops: 'Ces arrêts ne sont pas valables.',
 };

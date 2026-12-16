@@ -10,13 +10,16 @@ import { newGame as newWorld } from '../state';
  */
 export function growDecor(options: NewGameOptions, turns: number = DECOR.turns): GameState {
   let state = newWorld(options);
-  for (let turn = 0; turn < turns; turn++) {
-    state = runAiTurn(state, 0).state;
-    const ended = applyCommand(state, 0, { type: 'EndTurn' });
-    if (!ended.ok) throw new Error(`The decor could not end turn ${state.turn}: ${ended.reason}`);
-    state = ended.state;
-  }
+  for (let turn = 0; turn < turns; turn++) state = playDecorTurn(state);
   return freezeDecor(state);
+}
+
+/** One F2 turn of the decor: the AI plays every people, the player's included. */
+export function playDecorTurn(world: GameState): GameState {
+  const played = runAiTurn(world, 0).state;
+  const ended = applyCommand(played, 0, { type: 'EndTurn' });
+  if (!ended.ok) throw new Error(`The decor could not end turn ${played.turn}: ${ended.reason}`);
+  return ended.state;
 }
 
 /**

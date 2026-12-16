@@ -1,8 +1,10 @@
 import { dateOf, nextBoundary } from '../calendar';
-import type { CharacterChoice, GameState, LifeApi, LifeCommand, LifeResult, NewLifeOptions } from '../contract';
+import type { CharacterChoice, DecorGrowth, GameState, LifeApi, LifeCommand, LifeResult, NewLifeOptions } from '../contract';
 import { createCharacter, designateHeir, populateWorld, proposeMarriage, setCap } from '../people';
 import { advanceDay, learn, perceive, setStops } from '../time';
-import { freezeDecor, growDecor } from './decor';
+import { DECOR } from '../rules/decor';
+import { newGame as newWorld } from '../state';
+import { freezeDecor, playDecorTurn } from './decor';
 import type { LifeStep } from './step';
 
 /**
@@ -13,9 +15,24 @@ export function lifeFromWorld(world: GameState, choice: CharacterChoice = {}): G
   return createCharacter(populateWorld(freezeDecor(world)), choice);
 }
 
-function newGame(options: NewLifeOptions): GameState {
+function startDecor(options: NewLifeOptions): DecorGrowth {
   const { character, ...worldOptions } = options;
-  return lifeFromWorld(growDecor(worldOptions), character ?? {});
+  return { world: newWorld(worldOptions), turnsDone: 0, turnsTotal: DECOR.turns, character: character ?? {} };
+}
+
+function growDecor(growth: DecorGrowth): DecorGrowth {
+  if (growth.turnsDone >= growth.turnsTotal) return growth;
+  return { ...growth, world: playDecorTurn(growth.world), turnsDone: growth.turnsDone + 1 };
+}
+
+function finishDecor(growth: DecorGrowth): GameState {
+  let current = growth;
+  while (current.turnsDone < current.turnsTotal) current = growDecor(current);
+  return lifeFromWorld(current.world, current.character);
+}
+
+function newGame(options: NewLifeOptions): GameState {
+  return finishDecor(startDecor(options));
 }
 
 function step(state: GameState, command: LifeCommand): LifeStep {
@@ -42,4 +59,4 @@ function applyCommand(state: GameState, command: LifeCommand): LifeResult {
 }
 
 /** The life, for the screen (contract.ts, LifeApi). */
-export const lifeEngine: LifeApi = { newGame, applyCommand, perceive, dateOf, nextBoundary };
+export const lifeEngine: LifeApi = { newGame, startDecor, growDecor, finishDecor, applyCommand, perceive, dateOf, nextBoundary };

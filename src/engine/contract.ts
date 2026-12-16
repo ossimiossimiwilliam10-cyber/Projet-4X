@@ -651,6 +651,15 @@ export interface NewLifeOptions extends NewGameOptions {
   character?: CharacterChoice;
 }
 
+/** A new life on its way: the decor grows one F2 turn at a time, so the screen can show it. */
+export interface DecorGrowth {
+  /** The F2 world as it grows. */
+  world: GameState;
+  turnsDone: number;
+  turnsTotal: number;
+  character: CharacterChoice;
+}
+
 /** How a person is related to the character. */
 export type Kinship =
   | 'self'
@@ -731,9 +740,16 @@ export interface PerceivedState {
 export interface LifeApi {
   /**
    * A new life: an F2 world grown by the AI for DECOR.turns turns (rules/decor.ts), frozen as the
-   * decor; its notables; and the character, in the first city of player 0.
+   * decor; its notables; and the character, in the first city of player 0. The same as
+   * startDecor, then growDecor until every turn is done, then finishDecor.
    */
   newGame(options: NewLifeOptions): GameState;
+  /** The first step of a new life, for a screen that shows the world growing: no turn played yet. */
+  startDecor(options: NewLifeOptions): DecorGrowth;
+  /** One more turn of the decor (none once every turn is done). */
+  growDecor(growth: DecorGrowth): DecorGrowth;
+  /** The life, once every turn of the decor is done (it plays the turns left, if any). */
+  finishDecor(growth: DecorGrowth): GameState;
   /** Applies one of the player's orders, or refuses it. */
   applyCommand(state: GameState, command: LifeCommand): LifeResult;
   /** What the character knows today: the screen's only door to the life. */

@@ -69,6 +69,7 @@ export type {
   CharacterChoice,
   ChronicleEntry,
   DeathCause,
+  DecorGrowth,
   DomainId,
   EventKind,
   IllnessId,

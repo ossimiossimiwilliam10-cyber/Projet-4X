@@ -15,9 +15,9 @@ export interface PersonPanelProps {
 export default function PersonPanel({ perceived }: PersonPanelProps) {
   const character = perceived.persons.find((person) => person.id === perceived.characterId);
   return (
-    <aside className="person-panel" aria-label="Ton personnage">
+    <aside className="person-panel" aria-label="Votre personnage">
       {character === undefined
-        ? 'Ta lignée s’est éteinte.'
+        ? 'Votre lignée s’est éteinte.'
         : `${character.givenName} ${character.familyName}, ${formatAge(character.age)}`}
     </aside>
   );

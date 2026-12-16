@@ -67,3 +67,16 @@ describe('le squelette d’une vie', () => {
     expect(world.units.length).toBeGreaterThan(0);
   });
 });
+
+describe('la naissance d’une vie, tour par tour', () => {
+  it('fait pousser le décor un tour à la fois, puis donne la même vie que newGame', () => {
+    const options = { seed: 11, mapSize: 'small' as const, opponents: 1 };
+    let growth = lifeEngine.startDecor(options);
+    expect(growth.turnsDone).toBe(0);
+    growth = lifeEngine.growDecor(growth);
+    growth = lifeEngine.growDecor(growth);
+    expect(growth.turnsDone).toBe(2);
+    expect(growth.world.turn).toBe(3);
+    expect(lifeEngine.finishDecor(growth)).toEqual(lifeEngine.newGame(options));
+  }, 60000);
+});
