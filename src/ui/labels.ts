@@ -118,6 +118,20 @@ export function formatRefusalReason(reason: string): string {
 
 export const DEFAULT_LOAD_ERROR_MESSAGE = 'Impossible de charger cette sauvegarde.';
 
+/** What a failed save looks like, depending on the vault's reason. */
+export type SaveFailureReason = 'Unavailable' | 'QuotaExceeded';
+
+export function formatSaveFailure(reason: SaveFailureReason): string {
+  if (reason === 'QuotaExceeded') {
+    return 'Impossible de sauvegarder : la place manque. Supprimez un tiroir ou exportez la partie dans un fichier.';
+  }
+  return 'Impossible de sauvegarder : le stockage du navigateur est indisponible. Exportez la partie dans un fichier pour la garder.';
+}
+
+export function formatSaveSuccess(drawerName: string): string {
+  return `Partie sauvegardée dans le tiroir « ${drawerName} ».`;
+}
+
 export function formatLoadError(result: Exclude<LoadResult, { ok: true }>): string {
   if (result.reason === 'Unreadable') {
     return 'Sauvegarde illisible ou endommagée.';
@@ -452,6 +466,10 @@ export const UI_LABELS = {
   skippedThisTurn: 'En attente ce tour',
   unknownTile: 'Terre inconnue',
   saveSuccess: 'Partie sauvegardée.',
+  autoSaveError: 'La sauvegarde automatique a échoué. Exportez la partie dans un fichier pour ne rien perdre.',
+  noAutoSave: 'Aucune sauvegarde automatique à reprendre.',
+  noManualSave: 'Aucune sauvegarde manuelle à charger.',
+  deleteError: 'Impossible de supprimer ce tiroir.',
   saveError: 'Échec de la sauvegarde locale.',
   loadSuccess: 'Sauvegarde chargée.',
   exportSuccess: 'Sauvegarde exportée en JSON.',

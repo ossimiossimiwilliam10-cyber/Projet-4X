@@ -1,94 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { formatLoadError } from '../ui/labels';
 import { engine } from './engine';
-import {
-  encodeForStorage,
-  hasSavedGame,
-  loadFromSlot,
-  saveToSlot,
-  type KeyValueStorage,
-} from './storage';
+import { decodeLegacyPayload, encodeLegacyPayload, gunzipText, gzipText } from './storage';
 
-function createFakeStorage(): KeyValueStorage & { dump(): Record<string, string> } {
-  const store = new Map<string, string>();
-  return {
-    getItem(key: string): string | null {
-      return store.get(key) ?? null;
-    },
-    setItem(key: string, value: string): void {
-      store.set(key, value);
-    },
-    removeItem(key: string): void {
-      store.delete(key);
-    },
-    dump(): Record<string, string> {
-      return Object.fromEntries(store.entries());
-    },
-  };
-}
+describe('storage (compression et ancien format)', () => {
+  it('compresses JSON in gzip bytes and reads it back exactly', async () => {
+    const state = engine.newGame({ seed: 20261215, mapSize: 'large', opponents: 4 });
+    const json = engine.serialize(state);
 
-describe('storage (compressed browser persistence)', () => {
-  it('round-trips a saved game with gzip compression in fake localStorage', async () => {
-    const fakeStorage = createFakeStorage();
-    const state = engine.newGame({
-      seed: 20261215,
-      mapSize: 'large',
-      opponents: 4,
-    });
-
-    expect(hasSavedGame('manual', fakeStorage)).toBe(false);
-
-    const saved = await saveToSlot('manual', state, fakeStorage);
-    expect(saved).toBe(true);
-    expect(hasSavedGame('manual', fakeStorage)).toBe(true);
-
-    const rawJson = engine.serialize(state);
-    const storedEntries = Object.values(fakeStorage.dump());
-    expect(storedEntries).toHaveLength(1);
-    const payload = storedEntries[0]!;
-    expect(payload.startsWith('gz:')).toBe(true);
-    expect(payload.length).toBeLessThan(rawJson.length * 0.35);
-
-    const loaded = await loadFromSlot('manual', fakeStorage);
-    expect(loaded.ok).toBe(true);
-    if (!loaded.ok) return;
-    expect(loaded.state).toEqual(state);
+    const gzipped = await gzipText(json);
+    expect(gzipped.length).toBeLessThan(json.length * 0.35);
+    expect(await gunzipText(gzipped)).toBe(json);
   });
 
-  it('refuses missing, corrupted, or wrong-version saves with clear French messages', async () => {
-    const fakeStorage = createFakeStorage();
+  it('reads plain bytes as they are, and refuses damaged gzip', async () => {
+    const plain = new TextEncoder().encode('{"version":2}');
+    expect(await gunzipText(plain)).toBe('{"version":2}');
+    const damaged = new Uint8Array([0x1f, 0x8b, 0x00, 0x01]);
+    expect(await gunzipText(damaged)).toBeNull();
+  });
 
-    const missing = await loadFromSlot('auto', fakeStorage);
-    expect(missing).toEqual({ ok: false, reason: 'Unreadable' });
-    if (!missing.ok) {
-      expect(formatLoadError(missing)).toContain('illisible');
-    }
+  it('round-trips the old base64 gzip format for the legacy recovery', async () => {
+    const state = engine.newGame({ seed: 7, mapSize: 'small', opponents: 1 });
+    const json = engine.serialize(state);
+    const legacy = await encodeLegacyPayload(json);
+    expect(legacy.startsWith('gz:')).toBe(true);
+    expect(await decodeLegacyPayload(legacy)).toBe(json);
+  });
 
-    fakeStorage.setItem('projet-4x:save:manual', 'gz:%%%corrupted%%%');
-    const corrupted = await loadFromSlot('manual', fakeStorage);
-    expect(corrupted).toEqual({ ok: false, reason: 'Unreadable' });
-
-    const baseState = engine.newGame({
-      seed: 101,
-      mapSize: 'small',
-      opponents: 1,
-    });
-    const futureEncoded = await encodeForStorage(
-      JSON.stringify({ ...baseState, version: 42 }),
-    );
-    fakeStorage.setItem('projet-4x:save:manual', futureEncoded);
-
-    const wrongVersion = await loadFromSlot('manual', fakeStorage);
-    expect(wrongVersion).toEqual({
-      ok: false,
-      reason: 'WrongVersion',
-      found: 42,
-      expected: 2,
-    });
-    if (!wrongVersion.ok) {
-      const msg = formatLoadError(wrongVersion);
-      expect(msg).toContain('v42');
-      expect(msg).toContain('v2');
-    }
+  it('reads the old raw and plain formats, and refuses garbage', async () => {
+    expect(await decodeLegacyPayload('raw:{"version":2}')).toBe('{"version":2}');
+    expect(await decodeLegacyPayload('{"version":2}')).toBe('{"version":2}');
+    expect(await decodeLegacyPayload('gz:%%%corrupted%%%')).toBeNull();
   });
 });
