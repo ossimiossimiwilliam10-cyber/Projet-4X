@@ -1,0 +1,301 @@
+{
+  "types": [
+    "object"
+  ],
+  "children": {
+    "cities": {
+      "types": [
+        "array"
+      ],
+      "items": {
+        "types": [
+          "object"
+        ],
+        "children": {
+          "borderProgress": {
+            "types": [
+              "number"
+            ]
+          },
+          "buildings": {
+            "types": [
+              "array"
+            ],
+            "items": {
+              "types": [
+                "string"
+              ]
+            }
+          },
+          "focus": {
+            "types": [
+              "string"
+            ]
+          },
+          "foodStored": {
+            "types": [
+              "number"
+            ]
+          },
+          "founded": {
+            "types": [
+              "number"
+            ]
+          },
+          "id": {
+            "types": [
+              "number"
+            ]
+          },
+          "name": {
+            "types": [
+              "string"
+            ]
+          },
+          "owner": {
+            "types": [
+              "number"
+            ]
+          },
+          "population": {
+            "types": [
+              "number"
+            ]
+          },
+          "producing": {
+            "types": [
+              "null",
+              "object"
+            ],
+            "children": {
+              "building": {
+                "types": [
+                  "string"
+                ]
+              },
+              "kind": {
+                "types": [
+                  "string"
+                ]
+              }
+            }
+          },
+          "productionStored": {
+            "types": [
+              "number"
+            ]
+          },
+          "tile": {
+            "types": [
+              "number"
+            ]
+          }
+        }
+      }
+    },
+    "currentPlayer": {
+      "types": [
+        "number"
+      ]
+    },
+    "map": {
+      "types": [
+        "object"
+      ],
+      "children": {
+        "height": {
+          "types": [
+            "number"
+          ]
+        },
+        "tiles": {
+          "types": [
+            "array"
+          ],
+          "items": {
+            "types": [
+              "object"
+            ],
+            "children": {
+              "improvement": {
+                "types": [
+                  "null",
+                  "string"
+                ]
+              },
+              "owner": {
+                "types": [
+                  "null",
+                  "number"
+                ]
+              },
+              "relief": {
+                "types": [
+                  "string"
+                ]
+              },
+              "terrain": {
+                "types": [
+                  "string"
+                ]
+              },
+              "vegetation": {
+                "types": [
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "width": {
+          "types": [
+            "number"
+          ]
+        }
+      }
+    },
+    "nextCityId": {
+      "types": [
+        "number"
+      ]
+    },
+    "nextUnitId": {
+      "types": [
+        "number"
+      ]
+    },
+    "players": {
+      "types": [
+        "array"
+      ],
+      "items": {
+        "types": [
+          "object"
+        ],
+        "children": {
+          "citiesFounded": {
+            "types": [
+              "number"
+            ]
+          },
+          "id": {
+            "types": [
+              "number"
+            ]
+          },
+          "kind": {
+            "types": [
+              "string"
+            ]
+          },
+          "people": {
+            "types": [
+              "string"
+            ]
+          },
+          "peopleName": {
+            "types": [
+              "string"
+            ]
+          },
+          "visibility": {
+            "types": [
+              "array"
+            ],
+            "items": {
+              "types": [
+                "number"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "rng": {
+      "types": [
+        "number"
+      ]
+    },
+    "seed": {
+      "types": [
+        "number"
+      ]
+    },
+    "turn": {
+      "types": [
+        "number"
+      ]
+    },
+    "units": {
+      "types": [
+        "array"
+      ],
+      "items": {
+        "types": [
+          "object"
+        ],
+        "children": {
+          "destination": {
+            "types": [
+              "null",
+              "number"
+            ]
+          },
+          "id": {
+            "types": [
+              "number"
+            ]
+          },
+          "movesLeft": {
+            "types": [
+              "number"
+            ]
+          },
+          "owner": {
+            "types": [
+              "number"
+            ]
+          },
+          "skipped": {
+            "types": [
+              "boolean"
+            ]
+          },
+          "tile": {
+            "types": [
+              "number"
+            ]
+          },
+          "type": {
+            "types": [
+              "string"
+            ]
+          },
+          "work": {
+            "types": [
+              "null",
+              "object"
+            ],
+            "children": {
+              "turnsLeft": {
+                "types": [
+                  "number"
+                ]
+              },
+              "work": {
+                "types": [
+                  "string"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "version": {
+      "types": [
+        "number"
+      ]
+    }
+  }
+}
