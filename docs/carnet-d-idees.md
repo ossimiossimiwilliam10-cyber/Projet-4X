@@ -51,6 +51,9 @@ Hypothèses :
 - une clé et un budget à part, jamais ceux d'ELPIS (10 € par mois) ;
 - rien de personnel dans ce que le jeu envoie : la partie seulement.
 
+**Mise à jour (16/12/2026)** : remplacée par la voix IA de l'idée 6, un modèle de langue installé
+sur ton PC, gratuit et hors ligne. Une clé API pourra encore s'y brancher plus tard.
+
 ### 2. Civilization 6 et Geopolitical Simulator, en un seul jeu (15/12/2026)
 
 **Ton idée** : « ce sera un mélange de Civilization 6 et de Geopolitical Simulator 2026 ».
@@ -92,6 +95,9 @@ d'abord les phases principales.
 - La vitesse des unités se règle aussi avec la durée des tours, qui raccourcit au fil des ères.
 
 **Quand** : après les phases principales, comme tu le dis ; on en reparle au plus tard avant F7.
+
+**Mise à jour (16/12/2026)** : avec Gemini, les sous-hexagones deviennent le niveau du terrain et
+des trajets, entre les provinces et les lieux d'une ville (idée 6).
 
 ### 4. Plus tard, la 3D (15/12/2026)
 
@@ -181,6 +187,166 @@ attributs, et la façon dont naît une découverte.
 
 **Quand** : le dessin pendant F3, et la décision sur la durée d'un tour d'abord, puisqu'elle
 touche à tout.
+
+**Mise à jour (16/12/2026)** : tu as tranché avec Gemini. Un tour vaut un jour, tu incarnes un
+personnage ordinaire, et l'ordre ci-dessus ne tient plus (idée 6).
+
+### 6. Le monde imaginé avec Gemini (16/12/2026)
+
+**D'où ça vient** : ta conversation avec Gemini, la nuit du 15 au 16/12 (17 pages), recopiée telle
+quelle dans `docs/sources/2026-12-16-conversation-gemini.md`. Un rapport de recherche plus complet
+est en cours d'écriture ; je l'intégrerai à son arrivée.
+
+**Ce que tu as décidé** (tu as tout validé, sauf un point, et tu as ajouté les tiens) :
+- **Le jeu change de nature.** Tu n'es plus l'esprit immortel d'un peuple, mais **un personnage
+  ordinaire et mortel** qui cherche à s'élever : en politique, mais aussi comme entrepreneur,
+  savant, ingénieur, médecin, économiste, chef de tribu, chef culturel ou simple chef de famille.
+  Perdre une élection ne met pas fin à la partie : ta vie continue autrement, puis ta lignée.
+- **Un tour vaut un jour.** Tu ne joues pas chaque journée : tu donnes un cap à ton personnage
+  (« étudier six mois », « bâtir ma fonderie »), tu avances d'une semaine, d'un mois, d'une saison
+  ou jusqu'au prochain événement, et le jeu s'arrête tout seul quand quelque chose te concerne. Tu
+  choisis ce qui a le droit de t'arrêter. Pour traverser toute l'histoire dans une même partie, des
+  ellipses de plusieurs siècles entre deux générations restent possibles, en option.
+- **Peu de briques, qui s'emboîtent**, plutôt qu'un mini-jeu par métier : la personne ;
+  l'organisation (une famille, une entreprise, un parti, une armée et un État sont la même chose à
+  des échelles différentes : une charte, des postes, un trésor, une légitimité) ; le savoir et la
+  culture ; le monde matériel.
+- **L'espace sur trois niveaux** : les provinces (l'impôt, les marchés, l'opinion) ; les
+  sous-hexagones de l'idée 3 (le terrain, les trajets comptés en jours de voyage) ; les lieux d'une
+  ville (le marché, le port, l'académie, le palais), où les gens se croisent. Les nouvelles vont à
+  la vitesse des messagers, jusqu'au télégraphe.
+- **Des ressources cachées** : un gisement ne se voit pas et ne vaut rien tant que personne ne sait
+  s'en servir. L'inégalité entre les peuples est assumée (« c'est la vie »), mais elle vient de la
+  géographie, pas d'un dé.
+- **La population en deux couches** : la foule en groupes sociaux chiffrés (paysans, artisans,
+  marchands, soldats, lettrés, élites…), et les personnages marquants, qui en sortent : une société
+  nourrie et instruite en fait naître davantage.
+- **La propriété privée**, distincte de la souveraineté : l'État fait la loi sur une mine qui
+  appartient à une famille, une entreprise ou une commune.
+- **Une IA sans scripts et sans API payante** : chaque action se note selon l'urgence, le caractère
+  et les liens de celui qui choisit ; des ambitions durables donnent une ligne sur des années ; une
+  inertie évite de changer d'avis pour un rien. **Ton seul désaccord** : pas question de faire
+  penser les gens moins souvent pour gagner du calcul. Le plus de monde possible doit réfléchir le
+  plus souvent possible.
+- **La voix IA, obligatoire** : un petit modèle de langue installé sur ton PC, gratuit et hors
+  ligne, traduit ce que tu écris (une lettre, un discours, une menace) en un ordre que le moteur
+  juge, puis écrit la réponse du personnage dans son style. Il ne décide jamais de rien et
+  n'invente ni or ni armée.
+- **La santé, la vie et la mort**, pour chaque personnage (une vitalité qui suit l'âge, l'immunité,
+  les blessures, les maladies) et pour chaque population (la pyramide des âges, la natalité, la
+  salubrité). Les épidémies voyagent avec les marchands.
+- **Un caractère qui contraint** : des axes de tempérament, des traits forgés par la vie, et une
+  tension qui monte quand tu agis contre la nature de ton personnage. Tes enfants se forment par
+  l'éducation que tu leur donnes, pas par un menu.
+- **Le savoir vit dans des têtes et des livres** : il peut se perdre (le dernier maître forgeron
+  meurt sans élève), il se diffuse, et des groupes le combattent (les copistes contre
+  l'imprimerie). Plus d'arbre ni de points de science.
+- **Une économie réelle** : 25 à 35 biens, des prix par province, des marchands qui profitent des
+  écarts ; une route ne donne pas « +1 or », elle fait baisser le coût du transport. La monnaie
+  passe du troc aux banques centrales.
+- **Des régimes qui émergent** de sept leviers (qui choisit le chef, qui vote les lois, la justice,
+  la force armée, la propriété et l'impôt, l'information, le territoire), au lieu d'une liste de
+  régimes à choisir.
+- **Trois lois pour tout le jeu** :
+  1. rien n'apparaît par magie : une arme vient d'une mine, d'un transport et d'une usine ;
+  2. tu diriges des gens, pas des pions : tes ministres et tes généraux exécutent tes ordres selon
+     leur talent et leurs intérêts, et tu ne commandes une armée que si ton personnage est sur
+     place ;
+  3. personne ne sait tout : chaque chiffre vient d'une institution (un recensement, la presse,
+     les services secrets), avec ses retards et ses mensonges. **Celle-ci est de toi** : quand
+     Gemini proposait un dossier qui dit d'office où un chantier coince, tu as répondu que ce
+     dossier devait venir des services secrets.
+- **Des sauvegardes éternelles** : une partie doit se recharger après chaque mise à jour, même
+  quand un nouveau système arrive.
+- **Et aussi** : les langues qui dérivent, et les interprètes ; les religions et leurs schismes ;
+  des idéologies nées des conditions de vie ; des médias qui appartiennent à quelqu'un ; le marché
+  noir, le crime organisé, les secrets et le chantage ; une interface qui ne montre que ce que ton
+  personnage peut savoir ; la presse et le courrier du matin ; la Terre comme un autre point de
+  départ, avec des personnages inventés.
+- Les noms actuels des peuples et des villes sont provisoires : tu veux un monde original, pas une
+  copie du nôtre.
+
+**L'avis de Claude** : c'est un autre jeu que celui de la vision, et il est plus original. Ce qui
+me plaît le plus :
+- **Les briques universelles.** C'est le bon choix d'architecture, celui qui rend un projet pareil
+  codable. Et elles collent à notre moteur : chacune deviendra un tiroir de l'état de la partie.
+- **Tes trois lois**, surtout la tienne : l'information devient une chose qu'on produit. Financer
+  un recensement ou un réseau d'informateurs rend ton écran plus net : c'est une vraie mécanique,
+  pas un décor. Et comme l'écran ne montre que ce que ton personnage sait, un débutant commence
+  avec peu de choses à lire : la complexité arrive avec sa carrière.
+- **La voix IA entre dans notre architecture sans rien casser.** Le modèle de langue ne fait que
+  traduire des phrases en ordres, que le moteur valide comme ceux d'un adversaire. La partie garde
+  l'ordre, pas la conversation : rejouée, elle reste identique.
+- **Gemini a eu raison contre moi, deux fois.** Je déconseillais le temps qui défile ; sa solution
+  garde ce qui comptait pour moi, puisque rien ne bouge sans ta décision. Et mon « un personnage
+  pour 20 000 habitants » laisserait une ville de 2 000 habitants sans personne.
+
+Ce qu'il faut corriger, chiffres à l'appui :
+- **Sa formule du nombre de personnages ne tient pas telle quelle.** D'après ses propres chiffres,
+  une ville de 50 000 habitants en compte 35, et un pays de 60 millions, 150 à 200. Mais si ce pays
+  est fait de villes de 50 000 habitants, la même formule, appliquée ville par ville, en donne
+  1 200 × 35 = 42 000. Le résultat dépend de l'endroit où on l'applique. Ma proposition : c'est ton
+  PC qui fixe le nombre, le plus grand qui reste fluide, et on le répartit entre les lieux.
+- **La réflexion quotidienne, mesurée sur ton PC** (16/12, sur secteur, un seul cœur, rien d'autre
+  que la réflexion des personnages, deux passages) :
+
+  | 5 000 personnages | Par jour simulé | Une année |
+  | :--- | :--- | :--- |
+  | Pensée simple : 40 choix à peser | 9 à 15 ms | 3 à 5 s |
+  | Avec des cibles : 10 de ces choix visent l'une de leurs 30 connaissances | 40 ms | 15 s |
+  | La même, avec 10 000 personnages | 50 à 80 ms | 20 à 30 s |
+
+  Gemini annonçait « quelques millisecondes » : c'est le bon ordre de grandeur pour la pensée
+  simple. Mais choisir *qui* (épouser, embaucher, trahir) multiplie le coût par trois ou quatre, et
+  c'est avant l'économie, la santé et tout le reste. C'est faisable, à condition de surveiller la
+  vitesse à chaque étape, comme les 100 ms par tour de F1 et F2. Je propose une limite : **une
+  année d'avance rapide en 10 secondes au plus, tout compris**, soit 27 ms par jour simulé. Les
+  leviers : répartir le calcul sur plusieurs cœurs (ton processeur en a 10), comme le propose
+  Gemini, et ne peser que les connaissances qui comptent.
+- **La voix IA** : ta mémoire (40 Go) suffit largement, même pour un modèle de 8 milliards de
+  paramètres. La vitesse est une autre affaire. Gemini annonce 3 à 5 secondes par réponse ; sans
+  carte graphique dédiée, j'estime plutôt de 10 secondes à une minute pour une réponse complète,
+  selon la taille du modèle. C'est une estimation, pas une mesure. Les mots peuvent s'afficher au
+  fur et à mesure, à peu près à la vitesse où on lit, mais le premier se fera attendre. Pour une
+  voix obligatoire, ça mérite une vraie mesure avant de bâtir dessus.
+- **La taille.** C'est le monde de plusieurs grands jeux réunis. Tu as dit à Gemini que le
+  découpage serait mon travail : je le prends. Chaque étape devra te donner un jeu que tu as envie
+  d'ouvrir, pas seulement une brique de plus.
+
+**Ce que ça change** :
+- **La vision.** Trois de tes décisions du 15/12 sont remplacées : ton rôle (un personnage, et plus
+  un peuple), le temps (un jour par tour, et plus des dizaines d'années) et les adversaires (un
+  modèle de langue local, et plus l'API de Claude). Je réécrirai la vision avec toi, en une fois,
+  quand le rapport sera là.
+- **La feuille de route.** F3, la guerre telle que prévue, n'a plus de sens : dans ce monde, une
+  armée vient de mines, d'usines et de recrues. Je n'en écris pas les consignes.
+- **Le code de F1 et F2.** À vue de nez, les trois quarts des 7 000 lignes restent : la carte et son
+  générateur, son affichage fluide, le moteur déterministe, la sauvegarde, l'interface de base. Le
+  quart qui fait le jeu de F2 (des villes qui produisent des colons et des ouvriers, l'IA qui
+  s'étend) sera remplacé petit à petit.
+- **Les sauvegardes éternelles** : d'accord, et c'est commencé (une partie de F1 se recharge en
+  F2). La règle que je proposerai : on garde une vraie sauvegarde de chaque étape, et un essai
+  vérifie qu'elles se rechargent toutes. La promesse commencerait avec la première partie du
+  nouveau jeu : les parties de F1 et F2 sont des essais d'un jeu qui change de nature, et les
+  adapter coûterait cher pour rien.
+
+**Mon idée de l'ordre**, à confirmer avec le rapport : commencer à hauteur d'homme, par le cœur du
+nouveau jeu, puis élargir.
+1. **Le temps au jour et une vie** : le calendrier, l'avance rapide et les arrêts ; naître,
+   vieillir, tomber malade, se marier, avoir des enfants, mourir, continuer par son héritier ; les
+   personnages marquants autour de toi. La vitesse se mesure dès cette étape.
+2. **Des gens qui pensent** : l'IA par utilité, le caractère, les relations, la journée partagée
+   entre le travail, l'étude, la vie sociale et le repos.
+3. **La matière** : la foule en groupes, les biens, les marchés, la propriété, le travail.
+4. **Les organisations** : les familles, les entreprises, les partis, et l'État avec ses leviers.
+5. **Le savoir porté par les gens.**
+6. **La voix IA.**
+7. **Le pouvoir et la guerre** : les ordres, la logistique, la diplomatie, le renseignement.
+
+Puis le reste : les épidémies, les langues, les religions, les médias, la zone grise, les
+sous-hexagones, la Terre.
+
+**Quand** : la vision réécrite et le nouveau découpage, à l'arrivée du rapport.
 
 ## Repères
 
