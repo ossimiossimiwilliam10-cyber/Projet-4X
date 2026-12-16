@@ -200,3 +200,83 @@ entière quand elle sera explorée.
 - les messages « Tour N » qui encombrent le fil ;
 - une IA qui n'a plus rien à fabriquer une fois son Grenier et son Atelier bâtis (F3 lui donnera
   de quoi faire).
+
+## Les sauvegardes éternelles (16/12/2026)
+
+### DeepSeek (`deepseek/sauvegardes`) : 17/20
+
+Sa première consigne, faite en 36 minutes environ pour 1,03 $ (son propre relevé : 262 000
+jetons lus, 132 000 écrits).
+
+**Ce qui est bien.**
+
+- **Tout a marché à l'écran du premier coup, et rien n'a été perdu.** Vérifié dans le navigateur
+  intégré, avec deux anciennes sauvegardes du `localStorage` (une automatique, une manuelle) faites
+  par le code d'avant :
+  - au premier lancement, elles passent dans des tiroirs, puis quittent l'ancien emplacement ;
+  - après 5 tours, il reste les 3 dernières sauvegardes automatiques : la quatrième a effacé la
+    plus ancienne, sa fiche et ses données ensemble ;
+  - les sauvegardes manuelles s'ajoutent sans limite ; la liste va de la plus récente à la plus
+    ancienne et donne le tour, la date, la taille et le type ;
+  - après un rechargement de la page, « Continuer » reprend au bon tour ;
+  - l'ancienne sauvegarde manuelle se charge ;
+  - « Supprimer » demande confirmation en nommant le tiroir ;
+  - l'export donne un JSON lisible, et le réimport ramène la partie au tour exporté ;
+  - aucune erreur dans la console.
+- Les cinq parties de la consigne sont là, une par commit, plus un commit d'essais et le compte
+  rendu.
+- **Le moteur est propre.** La chaîne de migrations monte marche par marche ; une sauvegarde plus
+  récente que le jeu est refusée avec la bonne raison (`WrongVersion`), une marche manquante aussi
+  (`Unreadable`). La validation est renforcée : unité hors de la carte, identifiants en double,
+  propriétaire inconnu, compteurs d'identifiants trop petits.
+- **Les essais prouvent ce qui compte** : les deux sauvegardes de référence se chargent et se
+  jouent encore 30 tours ; l'aller-retour est exact ; chaque refus est essayé ; le repli de
+  « Continuer », la reprise des anciennes sauvegardes (une illisible reste où elle est), la place
+  qui manque et une partie de 100 000 cases ont leurs essais.
+- **Le coffre est bien pensé.** Les fiches sont à part des parties, donc la liste ne lit jamais une
+  partie. Chaque sauvegarde s'écrit en une seule transaction, et la compression se fait avant de
+  l'ouvrir, avec la bonne raison en commentaire.
+- Le gardien de la forme marche. Son message, en français, dit quoi faire, et la preuve est
+  recopiée dans le compte rendu.
+- Un compte rendu complet et honnête : ce qu'il n'a pas vérifié, le coût en jetons, le temps
+  ajouté au contrôle.
+- Aucune règle enfreinte : la seule dépendance est celle permise (`fake-indexeddb`), sans `any` ni
+  `@ts-ignore`, aucun fichier protégé touché, et une retouche de `cities.test.ts` justifiée.
+
+**Ce qui n'allait pas.**
+
+- **Il n'a pas regardé le jeu lui-même.** Il l'a dit, c'est honnête, mais c'est la condition de fin
+  de chaque consigne.
+- **Le gardien était lié au fichier `forme-v2.json`.** Au prochain format, il aurait comparé la
+  nouvelle forme à l'ancienne en affirmant « SAVE_VERSION n'a pas bougé », alors qu'elle venait de
+  bouger ; puis la marche à suivre aurait écrit la forme du format 3 dans un fichier nommé v2.
+- **Une phrase fausse dans le compte rendu** : « le vrai IndexedDB n'a pas cette fragilité ». Il
+  l'a : une transaction se ferme dès qu'on attend autre chose qu'une requête de la base. Son code,
+  lui, fait ce qu'il faut.
+- **Le chiffre de la très grosse partie est trop beau.** 40 Ko compressés pour 100 000 cases, parce
+  que sa carte répète trois terrains en boucle, sans relief ni forêt. Une vraie carte se compresse
+  à environ 1,2 octet par case (mesuré sur la grande carte), soit environ 120 Ko pour 100 000
+  cases. La conclusion tient, mais le chiffre devait être donné comme un plancher.
+
+**Ce que Claude a corrigé.**
+
+- Chaque format a sa forme enregistrée, `forme-vN.json`, et un format sans forme le dit clairement.
+- Un essai exige une sauvegarde de référence `vN.json` pour chaque format, de 1 à `SAVE_VERSION`,
+  du bon format, et qui se charge. On ne pourra plus monter le format en oubliant la sauvegarde qui
+  le prouve.
+- Les mesures ne tournent plus que sur demande (`$env:MESURES="1"`). Le gain est petit, environ
+  2 secondes, car Vitest les faisait tourner en parallèle ; mais ce sont des mesures, pas des
+  garde-fous. L'aller-retour de 100 000 cases reste dans chaque contrôle.
+
+### L'intégration (Claude)
+
+- Fusion sans conflit. Le contrôle complet passe : 135 essais, et les 2 mesures sur demande.
+- Ses mesures se reproduisent à l'octet près sur le PC de William. Une partie normale de 100 tours
+  pèse 460 Ko en JSON et 6,7 Ko compressée ; la sauvegarde et le chargement prennent 4 à 7 ms.
+- `navigator.storage.persisted()` répond « non » dans le navigateur intégré. C'est le navigateur
+  qui décide, sans rien demander, selon l'usage du site. Sans cette garantie, il n'efface les
+  données d'un site que s'il manque de place ; l'export dans un fichier reste la vraie assurance.
+
+**Pour la suite** : quand toutes les sauvegardes automatiques sont illisibles, « Continuer » dit
+« Aucune sauvegarde automatique à reprendre ». Il devrait dire qu'elles sont illisibles et
+proposer « Charger… ».

@@ -13,6 +13,7 @@ lui-même à son retour.
 | F0, le socle | Vite, TypeScript strict, React, PixiJS, Immer, Vitest, ESLint ; le moteur pur | Claude |
 | F1, les fondations | La carte en hexagones, les unités, le brouillard, les adversaires, la sauvegarde | Codex 12/20 (moteur), Antigravity 16/20 (interface) |
 | F2, les villes vivent | La croissance, la production, les colons et les ouvriers, les aménagements, l'IA qui s'étend | Codex 15/20, Antigravity 16/20 |
+| Les sauvegardes éternelles | Une chaîne de migrations, le gardien de la forme, IndexedDB et des tiroirs sans limite, la reprise des anciennes sauvegardes | DeepSeek 17/20 |
 
 Les relectures détaillées sont dans `equipe/RELECTURES.md`. Le jeu se lance par `npm run dev`. Il
 doit rester fluide sur la machine de William, un portable à puce graphique Intel Iris Xe.
@@ -41,11 +42,7 @@ par un essai avant de l'utiliser.
 
 ## La file : ce qui est prêt à lancer
 
-| Consigne | Pour | Branche | État |
-| :--- | :--- | :--- | :--- |
-| `equipe/CONSIGNE_SAUVEGARDES_deepseek_2026-12-16.md` : les sauvegardes éternelles (une chaîne de migrations, le gardien de la forme, IndexedDB et des tiroirs) | DeepSeek | `deepseek/sauvegardes` | donnée le 16/12, sa première consigne |
-
-Les consignes de F3 viendront après la validation de la vision.
+Aucune consigne n'attend. Les consignes de F3 viendront après la validation de la vision.
 
 ## L'équipe
 
@@ -53,7 +50,7 @@ Les consignes de F3 viendront après la validation de la vision.
 | :--- | :--- | :--- | :--- |
 | Codex (OpenAI) | `Projet-4X-codex` | F1 12, F2 15 | Précis quand la consigne est détaillée. Exige des essais qui regardent le résultat, pas seulement le code. Quota mensuel. |
 | Antigravity (Google) | `Projet-4X-antigravity` | F1 16, F2 16 | Le meilleur à l'interface. Quota hebdomadaire court : un commit au moins toutes les 30 minutes. S'il s'arrête, ne lui dis pas « continue » : regarde ses commits et relance-le au bon endroit. |
-| DeepSeek (V4 Pro, par Codewhale) | `Projet-4X-deepseek` | pas encore noté (les sauvegardes, en cours) | Payé à l'usage, sans limite par semaine. Il se lance dans un PowerShell, par `codewhale` dans son dossier, et demande l'accord avant chaque commande. |
+| DeepSeek (V4 Pro, par Codewhale) | `Projet-4X-deepseek` | Sauvegardes 17 | Rapide et bon marché : 36 minutes et 1 $ pour sa première consigne, qui a marché du premier coup. Il ne regarde pas le jeu lui-même : exige qu'il dise ce qu'il n'a pas vu, et vérifie ses chiffres. Payé à l'usage, sans limite par semaine. Il se lance dans un PowerShell, par `codewhale` dans son dossier, et demande l'accord avant chaque commande. |
 
 ## Les dossiers
 
@@ -71,6 +68,8 @@ Les consignes de F3 viendront après la validation de la vision.
   aucun essai ne le voyait.
 - Relire par diff, lancer le contrôle complet, puis jouer.
 - Un commit par partie : si une session s'arrête, rien n'est perdu.
+- Donner de vraies données de référence, produites par le code d'avant (les sauvegardes v1 et
+  v2) : la reprise des anciennes parties a marché du premier coup.
 
 ## Les décisions qui attendent William
 
