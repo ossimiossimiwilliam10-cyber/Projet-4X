@@ -48,9 +48,9 @@ Aucune consigne n'attend. Les consignes de F3 viendront après la validation de 
 
 | Stagiaire | Dossier | Notes | À savoir |
 | :--- | :--- | :--- | :--- |
-| Codex (OpenAI) | `Projet-4X-codex` | F1 12, F2 15 | Précis quand la consigne est détaillée. Exige des essais qui regardent le résultat, pas seulement le code. Quota mensuel. |
+| Codex (OpenAI) | `Projet-4X-codex` | F1 12, F2 15 | **Remplaçant du chef par intérim.** Précis quand la consigne est détaillée. Exige des essais qui regardent le résultat, pas seulement le code. Quota mensuel. |
 | Antigravity (Google) | `Projet-4X-antigravity` | F1 16, F2 16 | Le meilleur à l'interface. Quota hebdomadaire court : un commit au moins toutes les 30 minutes. S'il s'arrête, ne lui dis pas « continue » : regarde ses commits et relance-le au bon endroit. |
-| DeepSeek (V4 Pro, par Codewhale) | `Projet-4X-deepseek` | Sauvegardes 17 | Rapide et bon marché : 36 minutes et 1 $ pour sa première consigne, qui a marché du premier coup. Il ne regarde pas le jeu lui-même : exige qu'il dise ce qu'il n'a pas vu, et vérifie ses chiffres. Payé à l'usage, sans limite par semaine. Il se lance dans un PowerShell, par `codewhale` dans son dossier, et demande l'accord avant chaque commande. |
+| DeepSeek (V4 Pro, par Codewhale) | `Projet-4X-deepseek` | Sauvegardes 17 | **Chef par intérim** depuis le 16/12, nommé par William (voir `equipe/RELAIS.md`). Rapide et bon marché : 36 minutes et 1,37 $ pour sa première consigne (il en annonçait 1,03), qui a marché du premier coup. Il ne regarde pas le jeu lui-même : exige qu'il dise ce qu'il n'a pas vu, et vérifie ses chiffres. Payé à l'usage, sans limite par semaine. Il se lance dans un PowerShell, par `codewhale` dans son dossier, et demande l'accord avant chaque commande. |
 
 ## Les dossiers
 

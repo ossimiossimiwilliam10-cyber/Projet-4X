@@ -205,8 +205,8 @@ entière quand elle sera explorée.
 
 ### DeepSeek (`deepseek/sauvegardes`) : 17/20
 
-Sa première consigne, faite en 36 minutes environ pour 1,03 $ (son propre relevé : 262 000
-jetons lus, 132 000 écrits).
+Sa première consigne, faite en 36 minutes environ. Elle a coûté 1,37 $, relevés par William sur
+son solde ; le compte rendu annonçait 1,03 $ (262 000 jetons lus, 132 000 écrits).
 
 **Ce qui est bien.**
 

@@ -8,9 +8,11 @@ L'état du projet, tenu à jour par Claude, est dans `equipe/PASSATION.md`.
 
 ## Qui
 
-- **Le chef par intérim est Codex.** C'est lui que Claude a vu travailler le plus (F1 et F2), et
-  c'est lui qui a le plus de marge.
-- **DeepSeek le remplace** si le quota de Codex tombe en route. Il reprend où dit le journal.
+- **Le chef par intérim est DeepSeek**, nommé par William le 16/12/2026 après sa première
+  consigne (les sauvegardes éternelles, 17/20). Payé à l'usage, il n'a pas de limite par semaine :
+  il est là quand Claude ne l'est pas.
+- **Codex le remplace** si DeepSeek ne peut plus travailler (plus de crédit, ou une panne). Il
+  reprend où dit le journal.
 - **Personne ne relit son propre travail.** Quand le chef par intérim a codé lui-même, c'est son
   remplaçant qui relit.
 - Un seul chef par intérim à la fois.
@@ -66,7 +68,9 @@ Vérifie toujours aussi :
 - aucune dépendance ajoutée sans une raison écrite ;
 - aucun nom, texte, image ou son repris d'un autre jeu, et aucune personne réelle ;
 - si la forme de l'état change, une ancienne sauvegarde se charge encore : il faut une migration et
-  son essai.
+  son essai ;
+- chaque chiffre d'un compte rendu (une mesure, un coût, un nombre d'essais) se vérifie par une
+  commande avant d'être repris. Tes propres chiffres aussi.
 
 ## Écrire une consigne
 
@@ -112,11 +116,16 @@ relais, relit le diff `main...relais`, vérifie et joue, confirme les notes, pui
 
 ## Pour William : les messages à copier
 
-**Lancer le relais**, à Codex ouvert dans `C:\Users\User\Desktop\Projet-4X-relais` :
+**Lancer le relais** : ouvre un nouveau PowerShell, tape
+`Set-Location C:\Users\User\Desktop\Projet-4X-relais`, puis `codewhale`, et donne à DeepSeek :
 
 ```text
-Bonjour Codex. Claude, le chef de projet, est absent pour quelques jours. Tu es le chef par intérim. Tu travailles dans C:\Users\User\Desktop\Projet-4X-relais, sur la branche relais. Lis AGENTS.md, puis equipe/RELAIS.md, et fais ce que dit « Au début du relais ».
+Bonjour DeepSeek. Claude, le chef de projet, est absent pour quelques jours. Tu es le chef par intérim. Tu travailles dans C:\Users\User\Desktop\Projet-4X-relais, sur la branche relais. Lis AGENTS.md, puis equipe/RELAIS.md, et fais ce que dit « Au début du relais ».
 ```
+
+DeepSeek te demande ton accord avant chaque commande : lis-la avant d'accepter. Les commandes
+`git` et `npm` de ce fichier sont la routine. Refuse tout `git push`, toute commande qui touche
+`main`, et tout ce qui sort des dossiers `Projet-4X…` du bureau.
 
 **Quand un stagiaire a fini**, au chef par intérim :
 
@@ -124,9 +133,9 @@ Bonjour Codex. Claude, le chef de projet, est absent pour quelques jours. Tu es 
 <Nom> a fini : sa branche est <branche> et son compte rendu <fichier>. Relis son travail comme le dit equipe/RELAIS.md.
 ```
 
-**Si Codex s'arrête en route** (son quota) : ouvre un PowerShell, tape
-`Set-Location C:\Users\User\Desktop\Projet-4X-relais`, puis `codewhale`, et donne à DeepSeek le
-premier message en ajoutant : « Reprends où dit le journal, equipe/JOURNAL_RELAIS.md. »
+**Si DeepSeek s'arrête en route** (plus de crédit, ou une panne) : ouvre Codex dans
+`C:\Users\User\Desktop\Projet-4X-relais` et donne-lui le premier message, en commençant par
+« Bonjour Codex » et en ajoutant : « Reprends où dit le journal, equipe/JOURNAL_RELAIS.md. »
 
 **Lancer un stagiaire** : le chef par intérim te donne son message. Il ressemble à celui-ci :
 
