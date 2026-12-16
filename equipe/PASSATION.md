@@ -41,7 +41,11 @@ par un essai avant de l'utiliser.
 
 ## La file : ce qui est prêt à lancer
 
-Rien pour l'instant. Les consignes de F3 viendront après la validation de la vision.
+| Consigne | Pour | Branche | État |
+| :--- | :--- | :--- | :--- |
+| `equipe/CONSIGNE_SAUVEGARDES_deepseek_2026-12-16.md` : les sauvegardes éternelles (une chaîne de migrations, le gardien de la forme, IndexedDB et des tiroirs) | DeepSeek | `deepseek/sauvegardes` | donnée le 16/12, sa première consigne |
+
+Les consignes de F3 viendront après la validation de la vision.
 
 ## L'équipe
 
@@ -49,7 +53,7 @@ Rien pour l'instant. Les consignes de F3 viendront après la validation de la vi
 | :--- | :--- | :--- | :--- |
 | Codex (OpenAI) | `Projet-4X-codex` | F1 12, F2 15 | Précis quand la consigne est détaillée. Exige des essais qui regardent le résultat, pas seulement le code. Quota mensuel. |
 | Antigravity (Google) | `Projet-4X-antigravity` | F1 16, F2 16 | Le meilleur à l'interface. Quota hebdomadaire court : un commit au moins toutes les 30 minutes. S'il s'arrête, ne lui dis pas « continue » : regarde ses commits et relance-le au bon endroit. |
-| DeepSeek (V4 Pro, par Codewhale) | `Projet-4X-deepseek` | pas encore noté | Payé à l'usage, sans limite par semaine. Il se lance dans un PowerShell, par `codewhale` dans son dossier, et demande l'accord avant chaque commande. |
+| DeepSeek (V4 Pro, par Codewhale) | `Projet-4X-deepseek` | pas encore noté (les sauvegardes, en cours) | Payé à l'usage, sans limite par semaine. Il se lance dans un PowerShell, par `codewhale` dans son dossier, et demande l'accord avant chaque commande. |
 
 ## Les dossiers
 
