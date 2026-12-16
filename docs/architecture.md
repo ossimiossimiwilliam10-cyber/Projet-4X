@@ -32,8 +32,9 @@ navigateur ; le hasard vient de `rng.ts` et son état reste dans la partie.
 - `ai/basic.ts` choisit les ordres et les productions de l’adversaire en respectant le brouillard.
   Les Pionniers évaluent les sites connus, les Ouvriers aménagent les cases exploitées et les
   Éclaireurs visent les fronts connus, même éloignés.
-- `save.ts` sérialise le `GameState` en JSON, vérifie le format 2 et complète les sauvegardes F1 au
-  chargement.
+- `save/` (un dossier depuis les sauvegardes éternelles) sérialise le `GameState` en JSON,
+  migre les vieux formats et valide l’état relu : tout est décrit dans « Les sauvegardes »
+  ci-dessous.
 
 ## Le contrat et les ordres
 
@@ -63,8 +64,8 @@ inachevé.
 
 Ajouter un rendement ou un coût commence dans la table concernée, puis dans ses essais Vitest. Pour
 un bâtiment, compléter `Building` et `BUILDING_RULES`, l’ordre de production dans `cities.ts`, la
-validation du format dans `save.ts`, puis ses essais de coût, d’achèvement et de bonus. Pour un
-type d’unité, compléter `UnitType` et `UNIT_RULES`, l’ordre de production, le choix de l’IA et la
+validation du format dans `save/validate.ts`, puis ses essais de coût, d’achèvement et de bonus. Pour
+un type d’unité, compléter `UnitType` et `UNIT_RULES`, l’ordre de production, le choix de l’IA et la
 validation de sauvegarde ; tester ses déplacements, ses ordres et son coût de population. Pour un
 aménagement, compléter `Improvement`, `IMPROVEMENT_RULES` et les rendements, puis vérifier les
 refus, le chantier, la sauvegarde et le calcul des cases travaillées. Les règles génériques
@@ -72,4 +73,54 @@ consomment ces tables plutôt que de recopier leurs chiffres dans des conditions
 
 Chaque changement du contrat reste compatible avec `EngineApi`. Ajouter un champ est possible ;
 renommer ou retirer une donnée suppose une décision de projet, car l’affichage lit ce contrat en
-parallèle du moteur.
+parallèle du moteur. Ajouter un champ à l’état change sa forme : voir le gardien de la forme
+ci-dessous avant de commiter.
+
+## Les sauvegardes
+
+Une partie doit se recharger après chaque mise à jour du jeu, et survivre à une carte gigantesque :
+c’est le chantier des sauvegardes éternelles.
+
+**Les formats.** `GameState.version` porte le format de la partie ; `SAVE_VERSION` (dans
+`state.ts`) est le format que le jeu sait lire. Le format 1 est celui de F1, le 2 celui de F2.
+
+**La chaîne de migrations** (`src/engine/save/`). `deserialize` lit la version, applique chaque
+marche de la table `MIGRATIONS` (une fonction par format N → N + 1) jusqu’à `SAVE_VERSION`, puis
+valide. Une sauvegarde d’une version plus récente que le jeu est refusée (`WrongVersion`, et le
+message de `formatLoadError` le dit) ; une sauvegarde trop vieille pour être migrée, ou abîmée, est
+refusée (`Unreadable`). `validate.ts` refuse ce qui casserait une partie en cours : unité ou ville
+hors de la carte, identifiants en double, propriétaires inexistants, `nextUnitId` et `nextCityId`
+pas plus grands que tous les identifiants en place.
+
+**Les sauvegardes de référence** (`src/engine/fixtures/v1.json`, `v2.json`, et leur `LISEZMOI.md`).
+Une par format, produite par le vrai code de ce format, jamais écrite à la main, jamais modifiée.
+Les essais les lisent comme du texte (`node:fs`) et rejouent 30 tours dessus, l’IA tenant chaque
+joueur : une migration doit donner une vraie partie, pas seulement un fichier qui passe.
+
+**Le gardien de la forme** (`src/engine/save/shape.ts`). Il décrit la forme d’un état : chaque
+chemin (par exemple `units[].work.turnsLeft`) avec les types qu’on y trouve ; les longueurs ne
+comptent pas. La forme de référence, `src/engine/fixtures/forme-v2.json`, est calculée sur une
+partie riche : carte standard, 4 adversaires, 60 tours joués par l’IA, graine 20261216. Si la forme
+change alors que `SAVE_VERSION` n’a pas bougé, l’essai échoue en disant quels chemins ont changé et
+quoi faire. Enregistrer une forme est un geste voulu : `$env:WRITE_FORME="1"; npx vitest run
+src/engine/save/shape.test.ts` ; `npm run check` n’écrit jamais ce fichier.
+
+**Les tiroirs** (`src/app/vault.ts`, `src/app/storage.ts`). IndexedDB remplace le `localStorage`.
+Deux magasins : les fiches des tiroirs (nom, type, tour, peuple, date, format, taille — la liste ne
+lit jamais les parties) et les parties, en gzip sans base64. Une sauvegarde s’écrit en une seule
+transaction : jamais une fiche sans ses données. Les trois dernières sauvegardes automatiques sont
+gardées ; « Continuer » prend la plus récente qui se charge, sinon la précédente, et le dit. Au
+premier lancement, les deux anciennes sauvegardes du `localStorage` sont copiées dans des tiroirs,
+rechargées pour vérification, et seulement ensuite effacées. `navigator.storage.persist()` est
+demandé une fois. Sans IndexedDB (certains modes privés), le jeu marche quand même et le dit sur
+l’écran d’accueil ; l’export et l’import de fichiers (JSON lisible) restent possibles.
+
+**Marche à suivre pour un nouveau format N** :
+
+1. Monter `SAVE_VERSION` dans `state.ts`.
+2. Écrire la migration de N − 1 à N dans `src/engine/save/migrations.ts` (jamais réécrire une
+   marche existante).
+3. Produire `vN.json` avec le code qui introduit ce format, sur la même partie que les autres
+   (même graine, même carte, même adversaire, 40 tours), et ajouter sa ligne au `LISEZMOI.md`.
+4. Enregistrer la nouvelle forme : `$env:WRITE_FORME="1"; npx vitest run src/engine/save/shape.test.ts`.
+5. `npm run check` avant de commiter.
