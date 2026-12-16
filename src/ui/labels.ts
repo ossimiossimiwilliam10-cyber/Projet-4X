@@ -132,6 +132,25 @@ export function formatSaveSuccess(drawerName: string): string {
   return `Partie sauvegardée dans le tiroir « ${drawerName} ».`;
 }
 
+const FRENCH_MONTHS = [
+  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+] as const;
+
+/** « 16 décembre 2026, 14:30 » — in French, without depending on the locale of the machine. */
+export function formatDrawerDate(milliseconds: number): string {
+  const date = new Date(milliseconds);
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${date.getDate()} ${FRENCH_MONTHS[date.getMonth()]} ${date.getFullYear()}, ${hours}:${minutes}`;
+}
+
+export function formatDrawerSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
 export function formatLoadError(result: Exclude<LoadResult, { ok: true }>): string {
   if (result.reason === 'Unreadable') {
     return 'Sauvegarde illisible ou endommagée.';
@@ -452,10 +471,17 @@ export const UI_LABELS = {
   opponentsLabel: 'Adversaires',
   startNewGameButton: 'Nouvelle partie',
   continueButton: 'Continuer',
-  loadButton: 'Charger',
+  loadButton: 'Charger…',
   importButton: 'Importer un fichier',
   saveButton: 'Sauvegarder',
   exportButton: 'Exporter dans un fichier',
+  drawersTitle: 'Choisir une sauvegarde',
+  drawerLoadButton: 'Charger',
+  drawerDeleteButton: 'Supprimer',
+  drawerTypeAuto: 'Automatique',
+  drawerTypeManual: 'Manuelle',
+  drawersEmpty: 'Aucune sauvegarde pour l’instant.',
+  homeStorageUnavailable: 'Le stockage du navigateur est indisponible ici : les sauvegardes peuvent ne pas survivre à la fermeture de la page. L’export et l’import de fichiers restent possibles.',
   returnHomeButton: "Retour à l'accueil",
   endTurnButton: 'Fin du tour',
   menuButton: 'Menu',

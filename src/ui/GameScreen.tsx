@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { engine } from '../app/engine';
 import type { FeedMessage } from '../app/session';
+import type { SaveDrawer } from '../app/vault';
 import {
   Visibility,
   type CityId,
@@ -25,6 +26,7 @@ import {
   UI_LABELS,
   VEGETATION_LABELS,
 } from './labels';
+import SaveDrawers from './SaveDrawers';
 import TopBar from './TopBar';
 import UnitPanel from './UnitPanel';
 
@@ -38,7 +40,7 @@ export interface GameScreenProps {
   selectedUnitId: UnitId | null;
   selectedCityId: CityId | null;
   messages: readonly FeedMessage[];
-  hasManualSave: boolean;
+  drawers: readonly SaveDrawer[];
   cameraFocusKey: number;
   focusedTile: TileIndex | null;
   tileFocusKey: number;
@@ -48,7 +50,8 @@ export interface GameScreenProps {
   onSelectOnTile(tile: TileIndex): void;
   onSelectNextAwaiting(): void;
   onSaveManual(): Promise<boolean>;
-  onLoadManual(): Promise<boolean>;
+  onLoadDrawer(id: number): Promise<boolean>;
+  onDeleteDrawer(id: number): Promise<boolean>;
   onExportFile(): void;
   onImportFile(file: File): Promise<boolean>;
   onReturnHome(): void;
@@ -59,7 +62,7 @@ export default function GameScreen({
   selectedUnitId,
   selectedCityId,
   messages,
-  hasManualSave,
+  drawers,
   cameraFocusKey,
   focusedTile,
   tileFocusKey,
@@ -69,13 +72,15 @@ export default function GameScreen({
   onSelectOnTile,
   onSelectNextAwaiting,
   onSaveManual,
-  onLoadManual,
+  onLoadDrawer,
+  onDeleteDrawer,
   onExportFile,
   onImportFile,
   onReturnHome,
 }: GameScreenProps) {
   const [hoveredTile, setHoveredTile] = useState<TileIndex | null>(null);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const [drawersOpen, setDrawersOpen] = useState<boolean>(false);
   const [showFps, setShowFps] = useState<boolean>(false);
   const [devRevealAll, setDevRevealAll] = useState<boolean>(false);
 
@@ -292,9 +297,17 @@ export default function GameScreen({
     });
   };
 
-  const handleMenuLoad = () => {
-    void onLoadManual().then((loaded) => {
-      if (loaded) setMenuOpen(false);
+  const handleMenuOpenLoad = () => {
+    setMenuOpen(false);
+    setDrawersOpen(true);
+  };
+
+  const handleDrawerLoad = (id: number) => {
+    void onLoadDrawer(id).then((loaded) => {
+      if (loaded) {
+        setDrawersOpen(false);
+        setMenuOpen(false);
+      }
     });
   };
 
@@ -378,13 +391,23 @@ export default function GameScreen({
 
       {menuOpen && (
         <GameMenu
-          hasManualSave={hasManualSave}
           onSave={handleMenuSave}
-          onLoad={handleMenuLoad}
+          onOpenLoad={handleMenuOpenLoad}
           onExport={handleMenuExport}
           onImport={handleMenuImport}
           onReturnHome={handleMenuReturnHome}
           onClose={() => setMenuOpen(false)}
+        />
+      )}
+
+      {drawersOpen && (
+        <SaveDrawers
+          drawers={drawers}
+          onLoad={handleDrawerLoad}
+          onDelete={(id) => {
+            void onDeleteDrawer(id);
+          }}
+          onClose={() => setDrawersOpen(false)}
         />
       )}
     </div>
