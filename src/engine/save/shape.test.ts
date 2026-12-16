@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { chooseAiCityCommand, chooseAiCommand } from '../ai/basic';
 import type { GameState } from '../contract';
@@ -7,7 +7,8 @@ import { engine } from '../index';
 import { SAVE_VERSION } from '../state';
 import { decodeShape, describeStateShape, diffShapes, shapeAt } from './shape';
 
-const FORME_URL = new URL('../fixtures/forme-v2.json', import.meta.url);
+// One recorded shape per format: a new SAVE_VERSION needs its own file, recorded on purpose.
+const FORME_URL = new URL(`../fixtures/forme-v${SAVE_VERSION}.json`, import.meta.url);
 const RICH_SEED = 20261216;
 
 // Recording a shape is always a deliberate gesture: only this variable writes the file,
@@ -116,6 +117,13 @@ describe('le gardien de la forme', () => {
       return;
     }
 
+    if (!existsSync(FORME_URL)) {
+      throw new Error([
+        `Le format ${SAVE_VERSION} n’a pas encore de forme enregistrée (forme-v${SAVE_VERSION}.json).`,
+        `Une fois la migration écrite et v${SAVE_VERSION}.json produite (voir src/engine/fixtures/LISEZMOI.md),`,
+        'enregistre-la d’un geste voulu : $env:WRITE_FORME="1"; npx vitest run src/engine/save/shape.test.ts',
+      ].join('\n'));
+    }
     const recorded = decodeShape(JSON.parse(readFileSync(FORME_URL, 'utf8')) as unknown);
     const changes = diffShapes(recorded, current);
     if (changes.length > 0) throw new Error(formeMessage(changes));

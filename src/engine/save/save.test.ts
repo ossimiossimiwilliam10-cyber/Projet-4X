@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { chooseAiCityCommand, chooseAiCommand } from '../ai/basic';
 import type { GameState } from '../contract';
@@ -64,6 +64,22 @@ describe('la chaîne de migrations', () => {
 });
 
 describe('les sauvegardes de référence', () => {
+  it('a sa sauvegarde de référence pour chaque format, de 1 à SAVE_VERSION, et chacune se charge', () => {
+    for (let format = 1; format <= SAVE_VERSION; format++) {
+      const url = new URL(`../fixtures/v${format}.json`, import.meta.url);
+      if (!existsSync(url)) {
+        throw new Error(
+          `Le format ${format} n’a pas de sauvegarde de référence (v${format}.json) : ` +
+            'produis-la avec le code qui introduit ce format (voir src/engine/fixtures/LISEZMOI.md).',
+        );
+      }
+      const text = readFileSync(url, 'utf8');
+      // The file must really be of its format: a newer game saved under an old name proves nothing.
+      expect((JSON.parse(text) as { version?: unknown }).version).toBe(format);
+      expect(expectLoadable(text).version).toBe(SAVE_VERSION);
+    }
+  });
+
   it('charge v1.json, la migre au format courant et donne un état valide', () => {
     const state = expectLoadable(V1_TEXT);
     expect(state.version).toBe(SAVE_VERSION);

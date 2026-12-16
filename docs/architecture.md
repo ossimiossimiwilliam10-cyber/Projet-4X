@@ -99,7 +99,8 @@ joueur : une migration doit donner une vraie partie, pas seulement un fichier qu
 
 **Le gardien de la forme** (`src/engine/save/shape.ts`). Il décrit la forme d’un état : chaque
 chemin (par exemple `units[].work.turnsLeft`) avec les types qu’on y trouve ; les longueurs ne
-comptent pas. La forme de référence, `src/engine/fixtures/forme-v2.json`, est calculée sur une
+comptent pas. Chaque format a sa forme de référence, `src/engine/fixtures/forme-vN.json` (aujourd’hui
+`forme-v2.json`), calculée sur une
 partie riche : carte standard, 4 adversaires, 60 tours joués par l’IA, graine 20261216. Si la forme
 change alors que `SAVE_VERSION` n’a pas bougé, l’essai échoue en disant quels chemins ont changé et
 quoi faire. Enregistrer une forme est un geste voulu : `$env:WRITE_FORME="1"; npx vitest run
@@ -122,5 +123,9 @@ l’écran d’accueil ; l’export et l’import de fichiers (JSON lisible) res
    marche existante).
 3. Produire `vN.json` avec le code qui introduit ce format, sur la même partie que les autres
    (même graine, même carte, même adversaire, 40 tours), et ajouter sa ligne au `LISEZMOI.md`.
-4. Enregistrer la nouvelle forme : `$env:WRITE_FORME="1"; npx vitest run src/engine/save/shape.test.ts`.
+4. Enregistrer la forme du nouveau format, `forme-vN.json` (garder les anciennes) :
+   `$env:WRITE_FORME="1"; npx vitest run src/engine/save/shape.test.ts`.
 5. `npm run check` avant de commiter.
+
+Les mesures de taille et de temps (`src/app/measures.test.ts`) ne tournent que sur demande, car
+elles prennent une dizaine de secondes : `$env:MESURES="1"; npx vitest run src/app/measures.test.ts`.

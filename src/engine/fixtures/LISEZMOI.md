@@ -13,4 +13,5 @@ dans `src/engine/ai/simulation.test.ts`.
 
 **Pour un nouveau format N** : monte `SAVE_VERSION`, écris la migration de N − 1 à N, puis produis
 `vN.json` avec le code qui introduit ce format, sur la même partie (même graine, même carte, même
-adversaire, 40 tours), et ajoute sa ligne ici.
+adversaire, 40 tours), ajoute sa ligne ici, puis enregistre sa forme, `forme-vN.json` (voir
+`docs/architecture.md`, « Les sauvegardes »).

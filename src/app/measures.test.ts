@@ -104,7 +104,9 @@ beforeEach(() => {
   (globalThis as { indexedDB?: IDBFactory }).indexedDB = new IDBFactory();
 });
 
-describe('les mesures des sauvegardes', () => {
+// Run on demand only (about 10 s): $env:MESURES="1"; npx vitest run src/app/measures.test.ts
+// The 100 000-tile round trip stays guarded by vault.test.ts in every `npm run check`.
+describe.skipIf(process.env.MESURES !== '1')('les mesures des sauvegardes', () => {
   it('mesure chaque taille de carte après 100 tours d’IA avec 4 adversaires', async () => {
     const sizes: readonly MapSize[] = ['small', 'standard', 'large'];
     for (const size of sizes) {
