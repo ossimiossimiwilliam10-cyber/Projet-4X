@@ -4,7 +4,7 @@ Tenue à jour par Claude, le chef de projet, à la fin de chaque séance. Elle s
 reprend le projet : le chef par intérim pendant un relais (voir `equipe/RELAIS.md`), ou Claude
 lui-même à son retour.
 
-**Dernière mise à jour : 16/12/2026.**
+**Dernière mise à jour : 16/12/2026, au lancement de F3.**
 
 ## Ce qui est fait
 
@@ -14,35 +14,53 @@ lui-même à son retour.
 | F1, les fondations | La carte en hexagones, les unités, le brouillard, les adversaires, la sauvegarde | Codex 12/20 (moteur), Antigravity 16/20 (interface) |
 | F2, les villes vivent | La croissance, la production, les colons et les ouvriers, les aménagements, l'IA qui s'étend | Codex 15/20, Antigravity 16/20 |
 | Les sauvegardes éternelles | Une chaîne de migrations, le gardien de la forme, IndexedDB et des tiroirs sans limite, la reprise des anciennes sauvegardes | DeepSeek 17/20 |
+| La nouvelle vision | Une simulation de vie, validée par William le 16/12 | Claude, avec les idées de William et de Gemini |
 
 Les relectures détaillées sont dans `equipe/RELECTURES.md`. Le jeu se lance par `npm run dev`. Il
 doit rester fluide sur la machine de William, un portable à puce graphique Intel Iris Xe.
 
-## La direction : une nouvelle vision, pas encore validée
+## La direction : la nouvelle vision, validée le 16/12
 
-Le 16/12, William a changé de cap avec Gemini : le 4X classique devient une simulation de vie. Le
-brouillon de la nouvelle vision est sur la branche `claude/brouillon-vision` (`docs/vision.md`).
-En bref :
+Le 16/12, William a changé de cap avec Gemini : le 4X classique devient une simulation de vie. Il
+a validé la nouvelle vision, qui est dans `main` (`docs/vision.md`). En bref :
 
 - William incarne un personnage mortel, ordinaire au départ ; à sa mort, il continue avec son
   héritier ;
 - un jour par tour, avec une avance rapide qui s'arrête quand quelque chose le concerne ;
+- l'écran ne montre que ce que le personnage sait (la troisième loi) ;
 - une voix IA, un petit modèle de langue installé sur son PC, donne la parole aux personnages ;
   le moteur décide, la voix ne fait que dire ;
-- les étapes proposées : F3 Une vie, F4 Des gens qui pensent, F5 La parole, F6 Le grand monde,
-  F7 La matière, F8 Les organisations et l'État, F9 Le savoir, F10 Le pouvoir et la guerre.
-
-**Tant que William ne l'a pas validé, le `docs/vision.md` de `main` reste l'ancienne vision, et
-les consignes de F3 ne sont pas écrites.**
+- les étapes : F3 Une vie, F4 Des gens qui pensent, F5 La parole, F6 Le grand monde, F7 La
+  matière, F8 Les organisations et l'État, F9 Le savoir, F10 Le pouvoir et la guerre.
 
 Les sources : `docs/carnet-d-idees.md` (les idées 1 à 7, avec l'avis de Claude) et
 `docs/sources/` (la conversation de William avec Gemini et le rapport d'architecture de 76 pages).
 **Le rapport contient des erreurs de formules** (voir l'idée 7 du carnet) : vérifie toute formule
 par un essai avant de l'utiliser.
 
+## F3 « Une vie » : en cours depuis le 16/12
+
+Claude a écrit le contrat (la fin de `src/engine/contract.ts`), les tables (`rules/calendar.ts`,
+`rules/life.ts`, `rules/decor.ts`) et un squelette qui compile : le jeu tourne avec des modules
+vides, un personnage seul à qui rien n'arrive. Le format des sauvegardes est passé à 3.
+
+Trois stagiaires travaillent en même temps, chacun dans ses dossiers de code :
+
+| Qui | Branche | Consigne | Compte rendu attendu |
+| :--- | :--- | :--- | :--- |
+| Codex, la vie des gens (`src/engine/people/`) | `codex/f3-vie` | `CONSIGNE_F3_codex_2026-12-16.md` | `COMPTE_RENDU_F3_vie.md` |
+| DeepSeek, le temps, la mémoire et l'écran (`src/engine/time/`, `save/`, `src/app/`, `GameScreen`, `src/ui/time/`) | `deepseek/f3-temps` | `CONSIGNE_F3_deepseek_2026-12-16.md` | `COMPTE_RENDU_F3_temps.md` |
+| Antigravity, la personne à l'écran (`src/ui/person/`, `HomeScreen`) | `antigravity/f3-personne` | `CONSIGNE_F3_antigravity_2026-12-16.md` | `COMPTE_RENDU_F3_personne.md` |
+
+**L'intégration** (Claude à son retour, ou le chef par intérim) : réunir les trois branches, puis
+relancer les mesures de DeepSeek avec les vraies règles (une année en 10 secondes au plus, écran
+compris), réenregistrer une seule fois `forme-v3.json` à partir d'une vie riche (voir
+`src/engine/fixtures/LISEZMOI.md`), et jouer : naître, se marier, avoir des enfants, mourir,
+continuer avec l'héritier.
+
 ## La file : ce qui est prêt à lancer
 
-Aucune consigne n'attend. Les consignes de F3 viendront après la validation de la vision.
+Les trois consignes de F3, ci-dessus. Rien d'autre n'attend.
 
 ## L'équipe
 
@@ -73,4 +91,6 @@ Aucune consigne n'attend. Les consignes de F3 viendront après la validation de 
 
 ## Les décisions qui attendent William
 
-- Le brouillon de vision : le valider ou le corriger. Lui seul décide.
+- Aucune pour l'instant. Les tables de F3 (`rules/life.ts`) sont ses réglages : il peut les
+  changer à tout moment, par exemple le nom des mois (`src/ui/lifeLabels.ts`) ou le mariage entre
+  personnes du même sexe (`MARRIAGE.sameSex`, désactivé pour l'instant).
