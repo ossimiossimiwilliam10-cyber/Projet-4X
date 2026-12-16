@@ -21,6 +21,12 @@ seulement là, et ne touche jamais à `main`.
      `src/engine/life/` (`family.ts`, `lookup.ts`, `step.ts`, `decor.ts`, `test-utils.ts`) ;
    - qui t'appelle : `src/engine/time/index.ts` (DeepSeek) et `src/engine/life/index.ts`.
 
+**Trois stagiaires travaillent en même temps sur le PC de William.** Si un essai long (la
+simulation de 150 tours de l'IA, le gardien de la forme, la naissance du décor) échoue parce qu'il
+a dépassé son temps, relance `npm run check` seul avant de conclure : un autre stagiaire faisait
+sans doute tourner ses essais au même moment. Ne rallonge jamais le délai d'un essai qui n'est pas
+à toi, et ne retire jamais un essai pour le faire passer.
+
 ## Tes leçons
 
 - **Regarde ce que tu produis** (F1). Ton générateur de cartes de F1 n'avait jamais été regardé :

@@ -25,6 +25,12 @@ Ta part est volontairement courte : ta semaine touche à sa fin. **Commite au mo
    - **ton panneau, vide pour l'instant** : `src/ui/person/PersonPanel.tsx` ;
    - `src/ui/HomeScreen.tsx`.
 
+**Trois stagiaires travaillent en même temps sur le PC de William.** Si un essai long (la
+simulation de 150 tours de l'IA, le gardien de la forme, la naissance du décor) échoue parce qu'il
+a dépassé son temps, relance `npm run check` seul avant de conclure : un autre stagiaire faisait
+sans doute tourner ses essais au même moment. Ne rallonge jamais le délai d'un essai qui n'est pas
+à toi, et ne retire jamais un essai pour le faire passer.
+
 ## Ta leçon
 
 En F2, les images par seconde n'ont pas été mesurées, pour la deuxième fois, alors que c'était une

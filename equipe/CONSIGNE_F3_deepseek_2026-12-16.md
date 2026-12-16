@@ -28,6 +28,12 @@ Travaille seulement là, et ne touche jamais à `main`.
    - les mots de la vie : `src/ui/lifeLabels.ts`, et le panneau d'Antigravity, encore vide :
      `src/ui/person/PersonPanel.tsx`.
 
+**Trois stagiaires travaillent en même temps sur le PC de William.** Si un essai long (la
+simulation de 150 tours de l'IA, le gardien de la forme, la naissance du décor) échoue parce qu'il
+a dépassé son temps, relance `npm run check` seul avant de conclure : un autre stagiaire faisait
+sans doute tourner ses essais au même moment. Ne rallonge jamais le délai d'un essai qui n'est pas
+à toi, et ne retire jamais un essai pour le faire passer.
+
 ## Tes leçons
 
 Ta relecture t'a donné 17/20. Trois choses à faire mieux :
