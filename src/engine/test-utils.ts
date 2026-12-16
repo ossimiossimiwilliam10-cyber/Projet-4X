@@ -1,4 +1,5 @@
 import type { GameState, Tile, Unit, UnitType, Visibility, WorkInProgress } from './contract';
+import { emptyLife } from './life/empty';
 import { SAVE_VERSION } from './state';
 
 export interface FixtureUnit {
@@ -58,5 +59,6 @@ export function makeState(options: {
     cities: [],
     nextUnitId: Math.max(0, ...units.map((unit) => unit.id)) + 1,
     nextCityId: 1,
+    ...emptyLife(),
   };
 }

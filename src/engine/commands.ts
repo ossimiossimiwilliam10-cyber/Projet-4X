@@ -220,7 +220,8 @@ function beginPlayerTurn(state: GameState, playerId: PlayerId): { state: GameSta
   return { state: nextState, events };
 }
 
-function runAiTurn(state: GameState, playerId: PlayerId): { state: GameState; events: GameEvent[] } {
+/** The AI plays every order of `playerId` for this turn. Also grows the decor of a life (src/engine/life/decor.ts). */
+export function runAiTurn(state: GameState, playerId: PlayerId): { state: GameState; events: GameEvent[] } {
   let nextState = state;
   const events: GameEvent[] = [];
   for (const cityId of citiesAwaitingOrders(nextState, playerId)) {

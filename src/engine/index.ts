@@ -6,6 +6,9 @@ import { unitTypeInfo } from './rules/units';
 import { buildingInfo } from './rules/buildings';
 import { cityReport, citiesAwaitingOrders, productionOptions, tileYield, workOptions } from './cities';
 
+/** The life (F3): what the screen of a life calls. `engine` stays the F2 world's, which grows the decor. */
+export { lifeEngine } from './life';
+
 export const engine: EngineApi = {
   newGame,
   applyCommand,
@@ -60,6 +63,31 @@ export type {
   UnitType,
   UnitTypeInfo,
   Vegetation,
+  // F3
+  CalendarDate,
+  Cap,
+  CharacterChoice,
+  ChronicleEntry,
+  DeathCause,
+  DomainId,
+  EventKind,
+  IllnessId,
+  Kinship,
+  LifeApi,
+  LifeCommand,
+  LifeEvent,
+  LifeRefusal,
+  LifeResult,
+  NewLifeOptions,
+  PerceivedState,
+  PersonId,
+  PersonView,
+  Season,
+  Sex,
+  Span,
+  Temperament,
+  TemperamentAxis,
+  TraitId,
 } from './contract';
 // A value as well as a type: the presentation reads `Visibility.Visible`.
 export { Visibility } from './contract';

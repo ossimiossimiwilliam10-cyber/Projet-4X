@@ -201,6 +201,18 @@ export interface GameState {
   cities: City[];
   nextUnitId: UnitId;
   nextCityId: CityId;
+
+  // F3 (format 3): the life. Everything above is the decor, an F2 world frozen once grown; a bare
+  // F2 world (`engine.newGame`) carries these slices empty. See the F3 section below.
+  /** The calendar. */
+  time: TimeState;
+  /** Everyone the game follows one by one: the notables, their households, the character's family. */
+  persons: Person[];
+  nextPersonId: PersonId;
+  /** Where the player stands: the character, the heir, the course, the stops. */
+  life: LifeState;
+  /** What the character learned lately, oldest first (rules/life.ts, RECORD.chronicleDays). */
+  chronicle: ChronicleEntry[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -393,4 +405,341 @@ export interface EngineApi {
   serialize(state: GameState): string;
   /** Reads a saved game back; `deserialize(serialize(state))` gives the same state. */
   deserialize(text: string): LoadResult;
+}
+
+// =============================================================================================
+// F3: a life
+//
+// The player embodies one ordinary, mortal person in the decor above. One command lives one day
+// for everyone. The numbers live in src/engine/rules/calendar.ts, life.ts and decor.ts: they are
+// William's settings. The screen never reads `persons` directly: it reads `PerceivedState`, what
+// the character knows (the third law).
+//
+// The record (`GameState.persons`) is sorted by id, ids unique. It keeps the living, the
+// character's family dead or alive, and the other dead for RECORD.forgetDeadAfterDays; a young
+// adult who goes back to the crowd leaves it at once. So an id (a parent, a spouse) may name a
+// person no longer in the record: every reader must allow for it.
+
+/** A person's id, from 1. Never reused, even once the person is gone from the record. */
+export type PersonId = number;
+
+export type Sex = 'female' | 'male';
+
+/** The fields a person can work in (rules/life.ts, DOMAINS). Everyone has a skill in each. */
+export type DomainId = 'politics' | 'science' | 'military' | 'commerce' | 'medicine' | 'arts' | 'crafts';
+
+/**
+ * Six axes of temperament, each from -100 to +100 (rules/life.ts, TEMPERAMENT). Inherited at birth and
+ * fixed for life in F3; experience leaves traits instead.
+ */
+export interface Temperament {
+  /** +100 probity, -100 opportunism. */
+  probity: number;
+  /** +100 composure, -100 sensitivity. */
+  composure: number;
+  /** +100 drive (ascendancy), -100 withdrawal. */
+  drive: number;
+  /** +100 forgiveness, -100 resentment. */
+  concord: number;
+  /** +100 discipline, -100 impulsiveness. */
+  discipline: number;
+  /** +100 openness, -100 conformity. */
+  curiosity: number;
+}
+
+export type TemperamentAxis = keyof Temperament;
+
+/** Marks that life leaves on a person; four at most, never lost (rules/life.ts, TRAITS). */
+export type TraitId = 'bereaved' | 'widowed' | 'orphan' | 'survivor';
+
+/** The illnesses of F3 (rules/life.ts, ILLNESSES). */
+export type IllnessId = 'fever' | 'winterCough' | 'flux' | 'childFever' | 'wound';
+
+/** How a person died: an illness, or one of the other causes. */
+export type DeathCause = IllnessId | 'infancy' | 'oldAge' | 'sudden' | 'childbirth';
+
+/** An illness under way: the person recovers on day `until` unless it kills them first. */
+export interface IllnessCase {
+  id: IllnessId;
+  /** The day it began. */
+  since: number;
+  /** The day the person recovers. */
+  until: number;
+}
+
+/** A child on the way. */
+export interface Pregnancy {
+  fatherId: PersonId;
+  /** The day the child is born. */
+  dueDay: number;
+}
+
+export interface Health {
+  /**
+   * Inborn robustness, from 0.6 to 1.4, 1 on average: every risk of dying is divided by it.
+   * Inherited from the parents.
+   */
+  vitality: number;
+  /** The illness the person has now, or null. */
+  illness: IllnessCase | null;
+  /**
+   * For each illness, the day before which the person cannot catch it again; a day already past (the
+   * day of birth, at first) means no immunity. Every illness is always present: the shape of a save
+   * never depends on who has been ill.
+   */
+  immuneUntil: Record<IllnessId, number>;
+  /** A child on the way, or null. */
+  pregnancy: Pregnancy | null;
+  /** The last day she gave birth, or null: a mother conceives again only after a while. */
+  lastDelivery: number | null;
+}
+
+/**
+ * A person the game follows one by one. The crowd of a city is a number (its inhabitants); the
+ * people who matter come out of it, live, marry, have children and die.
+ */
+export interface Person {
+  id: PersonId;
+  givenName: string;
+  /** A child takes its father's family name; a child of an unknown father, its mother's. */
+  familyName: string;
+  sex: Sex;
+  /** The people the person belongs to: an id of rules/peoples.ts. Names come from it. */
+  peopleId: string;
+  /** The day the person was born: negative for those born before the game began. */
+  birthDay: number;
+  /** The day the person died, or null. */
+  deathDay: number | null;
+  deathCause: DeathCause | null;
+  /** The city the person lives in. In F3 nobody moves. */
+  cityId: CityId;
+  fatherId: PersonId | null;
+  motherId: PersonId | null;
+  /** The living spouse, or null: unmarried, widowed, or dead. */
+  spouseId: PersonId | null;
+  /** One of the people who count in the city (rules/life.ts, NOTABLES). */
+  notable: boolean;
+  /** The field the person chose at coming of age; null for a child. */
+  domain: DomainId | null;
+  /** Inborn gifts, from 0.5 to 1.5 for each field: how fast and how far skills grow. Inherited. */
+  aptitudes: Record<DomainId, number>;
+  /** Skills, from 0 to 100 for each field. They grow with age and practice, most in the person's domain. */
+  skills: Record<DomainId, number>;
+  /** How well known the person is in the city, from 0 to 100. */
+  renown: number;
+  temperament: Temperament;
+  traits: TraitId[];
+  health: Health;
+}
+
+/** The calendar (rules/calendar.ts). */
+export interface TimeState {
+  /** Days since the game began: day 0 is the first day of the first month of year START_YEAR. */
+  day: number;
+}
+
+export type Season = 'winter' | 'spring' | 'summer' | 'autumn';
+
+export interface CalendarDate {
+  year: number;
+  /** From 1 to MONTHS_PER_YEAR. */
+  month: number;
+  /** From 1 to DAYS_PER_MONTH. */
+  dayOfMonth: number;
+  season: Season;
+}
+
+/** A span of fast-forward, up to its next boundary (`LifeApi.nextBoundary`). */
+export type Span = 'week' | 'month' | 'season' | 'year';
+
+/** The course the character follows (rules/life.ts, CAPS). The player chooses it; it weighs on every day. */
+export type Cap = 'quiet' | 'family' | 'health' | 'renown';
+
+/** Where the player stands. */
+export interface LifeState {
+  /** The character the player embodies; null once the line has died out, or in a bare F2 world. */
+  characterId: PersonId | null;
+  /** The heir the player designated, or null: the rule of succession chooses (rules/life.ts). */
+  heirId: PersonId | null;
+  /** The course the character follows. */
+  cap: Cap;
+  /**
+   * The kinds of events that stop fast-forward when they touch the character or their close
+   * family (rules/life.ts, DEFAULT_STOPS). `Succession` and `LineExtinct` always stop.
+   */
+  stops: EventKind[];
+}
+
+/** Something that happened to someone. */
+export type LifeEvent =
+  /** A child was born; `fatherId` is null for an unknown father. */
+  | { kind: 'Born'; personId: PersonId; motherId: PersonId; fatherId: PersonId | null }
+  /** Someone died, at `age` whole years. */
+  | { kind: 'Died'; personId: PersonId; cause: DeathCause; age: number }
+  | { kind: 'FellIll'; personId: PersonId; illness: IllnessId }
+  | { kind: 'Recovered'; personId: PersonId; illness: IllnessId }
+  /** A woman is expecting a child. */
+  | { kind: 'Expecting'; personId: PersonId }
+  | { kind: 'Married'; personIds: [PersonId, PersonId] }
+  /** The answer to the character's proposal (`ProposeMarriage`). */
+  | { kind: 'ProposalAnswered'; personId: PersonId; accepted: boolean }
+  /** Someone turned COMING_OF_AGE.age and chose a field. */
+  | { kind: 'ComingOfAge'; personId: PersonId; domain: DomainId }
+  | { kind: 'TraitGained'; personId: PersonId; trait: TraitId }
+  /** Someone's renown crossed one of RENOWN.milestones, upward. */
+  | { kind: 'RenownMilestone'; personId: PersonId; renown: number }
+  /** Someone now counts among the notables of their city. */
+  | { kind: 'BecameNotable'; personId: PersonId }
+  /** A young adult went back to the crowd: the game no longer follows them (they leave the record). */
+  | { kind: 'LeftRecord'; personId: PersonId }
+  /** The character died; the player goes on as the heir. */
+  | { kind: 'Succession'; fromId: PersonId; toId: PersonId }
+  /** The character died with no heir: the game is over. */
+  | { kind: 'LineExtinct'; lastId: PersonId };
+
+export type EventKind = LifeEvent['kind'];
+
+/** One event the character learned, and the day it happened. */
+export interface ChronicleEntry {
+  day: number;
+  event: LifeEvent;
+}
+
+/** The player's orders. The engine judges them; the AI characters of F4 will use the same ones. */
+export type LifeCommand =
+  /** One day passes for everyone. */
+  | { type: 'AdvanceDay' }
+  | { type: 'SetCap'; cap: Cap }
+  /** The character asks a person in marriage; the answer comes at once (`ProposalAnswered`). */
+  | { type: 'ProposeMarriage'; personId: PersonId }
+  /** The character names an heir among their living descendants; null goes back to the rule. */
+  | { type: 'DesignateHeir'; personId: PersonId | null }
+  | { type: 'SetStops'; stops: EventKind[] };
+
+/** Why the engine refused an order. The screen turns each one into a French sentence. */
+export type LifeRefusal =
+  /** The line has died out (or there is no character yet): only loading or a new game remain. */
+  | 'NoCharacter'
+  /** No living person in the record has this id. */
+  | 'UnknownPerson'
+  /** The character or the person is under MARRIAGE.minAge. */
+  | 'NotOfAge'
+  /** The character or the person is married. */
+  | 'AlreadyMarried'
+  /** Another city, a close relative, the same sex or too great an age gap (rules/life.ts, MARRIAGE). */
+  | 'NotEligible'
+  /** An heir must be a living descendant of the character. */
+  | 'NotAnHeir'
+  | 'InvalidCap'
+  | 'InvalidStops';
+
+export type LifeResult =
+  /**
+   * `events` are those the character learned through this order, the same ones added to the
+   * chronicle. `stop` is true when one of them should stop fast-forward (LifeState.stops).
+   */
+  | { ok: true; state: GameState; events: LifeEvent[]; stop: boolean }
+  | { ok: false; reason: LifeRefusal };
+
+/** What the player may choose for the character of a new life; the rest is drawn by the seed. */
+export interface CharacterChoice {
+  sex?: Sex;
+  domain?: DomainId;
+}
+
+export interface NewLifeOptions extends NewGameOptions {
+  character?: CharacterChoice;
+}
+
+/** How a person is related to the character. */
+export type Kinship =
+  | 'self'
+  | 'spouse'
+  | 'parent'
+  | 'child'
+  | 'sibling'
+  | 'grandparent'
+  | 'grandchild'
+  /** A child of a sibling. */
+  | 'nephew'
+  | 'none';
+
+/** A person as the character knows them. */
+export interface PersonView {
+  id: PersonId;
+  givenName: string;
+  familyName: string;
+  sex: Sex;
+  /** Whole years today, or at death. */
+  age: number;
+  alive: boolean;
+  deathDay: number | null;
+  deathCause: DeathCause | null;
+  cityId: CityId;
+  kinship: Kinship;
+  notable: boolean;
+  domain: DomainId | null;
+  renown: number;
+  spouseId: PersonId | null;
+  fatherId: PersonId | null;
+  motherId: PersonId | null;
+  /** An illness shows: the whole city knows. */
+  illness: IllnessId | null;
+  /** Known to the family only: false for the others. */
+  expecting: boolean;
+  /** Known for the character and their close family only; null for everyone else. */
+  temperament: Temperament | null;
+  /** Known for the character and their close family only; null for everyone else. */
+  skills: Record<DomainId, number> | null;
+  /** Known for the character and their close family only; null for everyone else. */
+  traits: TraitId[] | null;
+}
+
+/**
+ * Everything the screen may know of the life: what the character knows today. Persons appear once,
+ * in `persons`; the other fields name them by id.
+ */
+export interface PerceivedState {
+  day: number;
+  date: CalendarDate;
+  /** Null once the line has died out. */
+  characterId: PersonId | null;
+  cap: Cap;
+  /** The heir the player designated, or null. */
+  heirId: PersonId | null;
+  /** Who would succeed the character today: the designated heir, or the rule's choice; null if no one. */
+  presumptiveHeirId: PersonId | null;
+  stops: EventKind[];
+  /** The character's city, as they know it; null once the line has died out. */
+  city: { id: CityId; name: string; inhabitants: number } | null;
+  /** The character and their close family, the dead among them: the character first. */
+  familyIds: PersonId[];
+  /** The living notables of the character's city, most renowned first. */
+  notableIds: PersonId[];
+  /** Whom the character could ask in marriage today: empty when married or under age. */
+  candidateIds: PersonId[];
+  /** What the character learned, oldest first. */
+  chronicle: ChronicleEntry[];
+  /** Every person named above or in the chronicle, once each. */
+  persons: PersonView[];
+}
+
+/**
+ * The life, for the screen. Every function is pure, like `EngineApi`. `EngineApi` stays the F2
+ * world's: it grows the decor, and its tests keep it honest.
+ */
+export interface LifeApi {
+  /**
+   * A new life: an F2 world grown by the AI for DECOR.turns turns (rules/decor.ts), frozen as the
+   * decor; its notables; and the character, in the first city of player 0.
+   */
+  newGame(options: NewLifeOptions): GameState;
+  /** Applies one of the player's orders, or refuses it. */
+  applyCommand(state: GameState, command: LifeCommand): LifeResult;
+  /** What the character knows today: the screen's only door to the life. */
+  perceive(state: GameState): PerceivedState;
+  /** The calendar date of a day. */
+  dateOf(day: number): CalendarDate;
+  /** The first day after `day` that begins a new week, month, season or year (a week is 7 days). */
+  nextBoundary(day: number, span: Span): number;
 }

@@ -4,6 +4,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameState, MapSize } from '../engine/contract';
 import { chooseAiCityCommand, chooseAiCommand } from '../engine/ai/basic';
+import { emptyLife } from '../engine/life/empty';
+import { SAVE_VERSION } from '../engine/state';
 import { engine } from './engine';
 import { gzipText } from './storage';
 import { vault } from './vault';
@@ -57,7 +59,7 @@ function buildHugeState(): GameState {
   }));
   const visibility = new Array<0 | 1 | 2>(tileCount).fill(2);
   return {
-    version: 2,
+    version: SAVE_VERSION,
     seed: 1,
     rng: 1,
     turn: 1,
@@ -71,6 +73,7 @@ function buildHugeState(): GameState {
     cities: [],
     nextUnitId: 2,
     nextCityId: 1,
+    ...emptyLife(),
   };
 }
 

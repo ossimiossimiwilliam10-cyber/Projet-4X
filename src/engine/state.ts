@@ -5,9 +5,13 @@ import { createRng, nextInt } from './rng';
 import { PEOPLES } from './rules/peoples';
 import { UNIT_RULES } from './rules/units';
 import { updateVisibility } from './fog';
+import { emptyLife } from './life/empty';
 
-/** 2 since F2: tiles have improvements, units works, cities their life. `deserialize` upgrades version 1. */
-export const SAVE_VERSION = 2;
+/**
+ * 3 since F3: the life (time, persons, life, chronicle) beside the world. 2 was F2's world (tiles with
+ * improvements, units with works, cities with their life), 1 F1's. `deserialize` upgrades 1 and 2.
+ */
+export const SAVE_VERSION = 3;
 
 function shuffledPeople(seed: number): { indices: number[]; rng: number } {
   const indices = PEOPLES.map((_, index) => index);
@@ -70,6 +74,7 @@ export function newGame(options: NewGameOptions): GameState {
     cities: [],
     nextUnitId,
     nextCityId: 1,
+    ...emptyLife(),
   };
   const withData = produce(initial, (draft) => {
     draft.map.tiles = draft.map.tiles.map((tile) => ({ ...tile }));

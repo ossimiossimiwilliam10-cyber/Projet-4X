@@ -4,6 +4,7 @@ import { applyCommand, legalCommands, unitsAwaitingOrders } from './commands';
 import { advanceCities, citiesAwaitingOrders, cityReport, newCityFields, productionOptions, tileYield, workOptions } from './cities';
 import { engine } from './index';
 import { deserialize, serialize } from './save';
+import { SAVE_VERSION } from './state';
 import { makeState } from './test-utils';
 import { tilesInRange } from './hex';
 import { CITY_RULES } from './rules/cities';
@@ -522,7 +523,7 @@ describe('saved games of F1', () => {
     if (loaded.ok) expect(serialize(loaded.state)).toBe(saved);
   });
 
-  it('load again, upgraded to the F2 format', () => {
+  it('load again, upgraded to the current format', () => {
     const current = engine.newGame({ seed: 12, mapSize: 'small', opponents: 1 });
     const founded = engine.applyCommand(current, 0, { type: 'FoundCity', unitId: 1 });
     if (!founded.ok) throw new Error('The fixture city could not be founded');
@@ -535,6 +536,6 @@ describe('saved games of F1', () => {
     }
     const loaded = deserialize(JSON.stringify(oldFormat));
     expect(loaded).toEqual({ ok: true, state: founded.state });
-    expect(deserialize(JSON.stringify({ ...oldFormat, version: 7 }))).toEqual({ ok: false, reason: 'WrongVersion', found: 7, expected: 2 });
+    expect(deserialize(JSON.stringify({ ...oldFormat, version: 7 }))).toEqual({ ok: false, reason: 'WrongVersion', found: 7, expected: SAVE_VERSION });
   });
 });

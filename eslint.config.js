@@ -55,4 +55,27 @@ export default defineConfig([
       ],
     },
   },
+  // F3, the third law: the screen of a life reads only what the character knows (PerceivedState),
+  // never the whole state, nor a person as the engine holds it.
+  {
+    files: ['src/ui/person/**/*.{ts,tsx}', 'src/ui/time/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/engine/contract'],
+              importNames: ['GameState', 'Person', 'Health', 'LifeState', 'TimeState', 'IllnessCase', 'Pregnancy'],
+              message: 'L’écran d’une vie ne lit que PerceivedState, ce que le personnage sait (troisième loi).',
+            },
+            {
+              group: ['**/engine/life', '**/engine/life/**', '**/engine/people', '**/engine/people/**', '**/engine/time', '**/engine/time/**', '**/engine/index'],
+              message: 'L’écran passe par src/app/engine.ts et ne lit que PerceivedState (troisième loi).',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

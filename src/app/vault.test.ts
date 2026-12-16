@@ -2,6 +2,8 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameState } from '../engine/contract';
+import { emptyLife } from '../engine/life/empty';
+import { SAVE_VERSION } from '../engine/state';
 import { engine } from './engine';
 import { encodeLegacyPayload, LEGACY_SLOT_KEYS, type KeyValueStorage } from './storage';
 import { vault } from './vault';
@@ -56,7 +58,7 @@ function buildHugeState(): GameState {
   }));
   const visibility = new Array<0 | 1 | 2>(tileCount).fill(2);
   return {
-    version: 2,
+    version: SAVE_VERSION,
     seed: 1,
     rng: 1,
     turn: 1,
@@ -70,6 +72,7 @@ function buildHugeState(): GameState {
     cities: [],
     nextUnitId: 2,
     nextCityId: 1,
+    ...emptyLife(),
   };
 }
 
@@ -96,7 +99,7 @@ describe('le coffre (IndexedDB)', () => {
       name: 'Ma partie',
       type: 'manual',
       turn: second.turn,
-      format: 2,
+      format: SAVE_VERSION,
     });
     expect(list[0]!.size).toBeGreaterThan(0);
     expect(list[0]!.peopleName.length).toBeGreaterThan(0);
@@ -180,7 +183,7 @@ describe('le coffre (IndexedDB)', () => {
     expect(saved.ok).toBe(true);
     if (!saved.ok) return;
     const game = await vault.loadDrawer(saved.drawer.id);
-    expect(game?.result).toEqual({ ok: false, reason: 'WrongVersion', found: 99, expected: 2 });
+    expect(game?.result).toEqual({ ok: false, reason: 'WrongVersion', found: 99, expected: SAVE_VERSION });
   });
 
   it('sauvegarde et recharge une très grosse partie (100 000 cases) à l’identique', async () => {

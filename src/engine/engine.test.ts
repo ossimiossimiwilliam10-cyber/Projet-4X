@@ -10,6 +10,7 @@ import { findPath } from './pathfinding';
 import { deserialize, serialize } from './save';
 import { tileBlocksSight, tileMoveCost } from './rules/terrain';
 import { UNIT_RULES } from './rules/units';
+import { SAVE_VERSION } from './state';
 import { makeState } from './test-utils';
 import { chooseAiCommand } from './ai/basic';
 import { PEOPLES } from './rules/peoples';
@@ -319,7 +320,7 @@ describe('new games and saves', () => {
     expect(restored).toEqual({ ok: true, state: JSON.parse(text) as GameState });
     if (restored.ok) expect(serialize(restored.state)).toBe(text);
     expect(deserialize('{')).toEqual({ ok: false, reason: 'Unreadable' });
-    expect(deserialize('{"version":99}')).toEqual({ ok: false, reason: 'WrongVersion', found: 99, expected: 2 });
+    expect(deserialize('{"version":99}')).toEqual({ ok: false, reason: 'WrongVersion', found: 99, expected: SAVE_VERSION });
     expect(deserialize('{"version":2,"map":[]}')).toEqual({ ok: false, reason: 'Unreadable' });
     expect(deserialize('{"version":1,"map":[]}')).toEqual({ ok: false, reason: 'Unreadable' });
   });

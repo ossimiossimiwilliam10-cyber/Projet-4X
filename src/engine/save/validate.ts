@@ -1,4 +1,5 @@
 import type { GameState } from '../contract';
+import { isCap, isEventKind } from '../life/kinds';
 
 const IMPROVEMENTS: readonly unknown[] = ['farm', 'mine'];
 const WORKS: readonly unknown[] = ['farm', 'mine', 'clear'];
@@ -113,6 +114,21 @@ export function isGameState(value: unknown): value is GameState {
     && Array.isArray(city.buildings)
     && city.buildings.every((building) => BUILDINGS.includes(building))
     && (city.producing === null || isProductionItem(city.producing)))) return false;
+
+  // The life (format 3). The skeleton checks the slices are there; the persons and the chronicle
+  // in depth are DeepSeek's (F3).
+  if (!isRecord(value.time) || !isIntegerNumber(value.time.day)) return false;
+  if (!Array.isArray(value.persons) || !Array.isArray(value.chronicle)) return false;
+  if (!isIntegerNumber(value.nextPersonId) || value.nextPersonId < 1) return false;
+  const life = value.life;
+  if (
+    !isRecord(life)
+    || !(life.characterId === null || isIntegerNumber(life.characterId))
+    || !(life.heirId === null || isIntegerNumber(life.heirId))
+    || !isCap(life.cap)
+    || !Array.isArray(life.stops)
+    || !life.stops.every(isEventKind)
+  ) return false;
 
   // Unique ids, and the next ids above every id in place.
   if (hasDuplicate(value.units.map((unit) => unit.id as number))) return false;

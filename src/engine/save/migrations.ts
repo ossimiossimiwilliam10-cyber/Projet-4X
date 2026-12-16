@@ -1,4 +1,5 @@
 import { newCityFields } from '../cities';
+import { emptyLife } from '../life/empty';
 import { isRecord } from './validate';
 
 /**
@@ -37,7 +38,16 @@ function upgradeFromVersion1(value: Record<string, unknown>): Record<string, unk
   };
 }
 
+/**
+ * A world saved in F1 or F2 (format 2): it gains the slices of a life, empty. Such a world has no
+ * character yet: `deserialize` gives it its life when it loads (DeepSeek, F3).
+ */
+function upgradeFromVersion2(value: Record<string, unknown>): Record<string, unknown> {
+  return { ...emptyLife(), ...value, version: 3 };
+}
+
 /** Every known step, from the oldest format up to the current one. */
 export const MIGRATIONS: readonly Migration[] = [
   { from: 1, to: 2, migrate: upgradeFromVersion1 },
+  { from: 2, to: 3, migrate: upgradeFromVersion2 },
 ];
