@@ -194,8 +194,8 @@ personnage ordinaire, et l'ordre ci-dessus ne tient plus (idée 6).
 ### 6. Le monde imaginé avec Gemini (16/12/2026)
 
 **D'où ça vient** : ta conversation avec Gemini, la nuit du 15 au 16/12 (17 pages), recopiée telle
-quelle dans `docs/sources/2026-12-16-conversation-gemini.md`. Un rapport de recherche plus complet
-est en cours d'écriture ; je l'intégrerai à son arrivée.
+quelle dans `docs/sources/2026-12-16-conversation-gemini.md`. Le rapport de recherche qui l'a
+suivie est arrivé le même jour : voir l'idée 7.
 
 **Ce que tu as décidé** (tu as tout validé, sauf un point, et tu as ajouté les tiens) :
 - **Le jeu change de nature.** Tu n'es plus l'esprit immortel d'un peuple, mais **un personnage
@@ -346,7 +346,117 @@ nouveau jeu, puis élargir.
 Puis le reste : les épidémies, les langues, les religions, les médias, la zone grise, les
 sous-hexagones, la Terre.
 
-**Quand** : la vision réécrite et le nouveau découpage, à l'arrivée du rapport.
+**Quand** : la vision réécrite et le nouveau découpage, à l'arrivée du rapport. Fait le 16/12 :
+voir l'idée 7.
+
+### 7. Le rapport d'architecture de Gemini (16/12/2026)
+
+**D'où ça vient** : le « rapport final » que tu as fait écrire à Gemini après votre conversation,
+76 pages rangées telles quelles dans `docs/sources/2026-12-16-rapport-architecture-gemini.pdf`.
+Gemini y a lu tout le projet et ta conversation. Il décrit comment bâtir ton monde en dix axes : le
+temps, l'espace, l'IA des personnages, la voix, la population et la santé, le caractère et les
+familles, le savoir et la culture, l'économie, les organisations et la guerre, l'interface et les
+sauvegardes. Pour chaque axe, il donne des modèles tirés des sciences, les types de données, un
+budget de calcul et les pièges avec leur parade. J'ai tout lu, graphiques et formules compris.
+
+**L'avis de Claude** : c'est un très bon document de travail. Il respecte tes trois lois et tes
+décisions, il ne copie aucun jeu, et ses grands choix sont ceux que j'aurais faits :
+- **l'état de la partie reste en données simples**, mais chaque jour se calcule dans des tableaux
+  compacts, sur plusieurs cœurs, puis se recopie dans l'état une fois par bloc d'avance rapide. Le
+  hasard y est tiré « à compteur » : le résultat ne dépend pas du nombre de cœurs ;
+- **une seule porte entre le moteur et l'écran**, qui ne laisse passer que ce que ton personnage
+  sait : ta troisième loi, imposée par le code lui-même ;
+- **la voix en trois temps** (l'interprète, l'arbitre, la voix), où seul l'ordre entre dans la
+  partie ;
+- **les sauvegardes éternelles** par tiroirs versionnés, migrations en chaîne et vraies sauvegardes
+  rejouées par les essais ;
+- **des parades connues à de vrais pièges** : huit groupes sociaux fixes par province, pour que le
+  calcul ne se noie pas sous les sous-groupes ; des épidémies qui ne renaissent pas d'un « dixième
+  de malade » resté dans les équations ; des soldats retirés de la pyramide des âges ;
+- **il a vu juste sur ta mémoire** : 8 Go soudés et une barrette de 32 Go, donc seuls 16 Go
+  travaillent en double canal. Je l'ai vérifié sur ton PC.
+
+**Ce qu'il faut corriger avant de coder**, chiffres à l'appui :
+- **Ses chiffres sont des estimations, pas des mesures.** Ses graphiques sur les sauvegardes, la
+  démographie, les épidémies et l'économie viennent de ses propres calculs (sa source n° 5 n'a pas
+  d'adresse). Ceux sur la puce Iris Xe viennent d'un autre portable et d'un autre modèle de langue,
+  et sa troisième série est une projection. Ce sont des ordres de grandeur ; chaque étape mesurera
+  sur ton PC, comme pour la voix ci-dessous.
+- **Des formules à revérifier.** Celle de la page 18 (le score d'une action) donne 0,85 pour
+  quatre critères à 0,8, alors que son texte annonce 0,59 : il lui manque un facteur. Celle de
+  l'hérédité (page 39) fait rétrécir la variété des caractères au fil des générations, jusqu'à
+  86 % de celle de départ ; pour qu'elle reste stable, le hasard ajouté doit valoir
+  σ²(1 − h⁴/2), pas σ²(1 − h²/2). Rien de grave, mais un stagiaire recopierait l'erreur : je
+  vérifierai chaque formule en écrivant les consignes, et chacune aura son essai.
+- **Le coût de la réflexion.** Il compte 5,7 ms par jour pour 5 000 personnages qui pèsent
+  16 actions sans cible : c'est cohérent avec ma mesure de la pensée simple (idée 6). Mais dès
+  qu'un personnage choisit *avec qui* agir, ma mesure donne 40 ms par jour sur un cœur, plus que
+  tout son budget quotidien (21,7 ms). Le calcul sur plusieurs cœurs sera indispensable dès que
+  les gens penseront.
+- **Le nombre de personnages.** Sa nouvelle formule (25 pour une tribu de 300 âmes, 70 pour une
+  ville de 50 000 habitants, 166 pour un pays de 60 millions) ne dit toujours pas où elle
+  s'applique. Appliquée à chaque province, elle donne entre 10 000 et 78 000 personnages selon la
+  taille du monde ; ses budgets en comptent 3 000 à 5 000. Ma proposition ne change pas : ton PC
+  fixe le nombre, le plus grand qui reste fluide, et on le répartit entre les lieux.
+- **Ta mémoire tourne à 2 667 MT/s**, pas à 3 200 comme il le suppose. Et personne ne choisit où
+  Windows range le modèle de langue : une partie peut tomber dans les 24 Go en simple canal. Seule
+  la mesure dit la vraie vitesse.
+- **Les sauvegardes de F1 et F2** : il veut les migrer. Je maintiens que la promesse commence avec
+  la première partie du nouveau jeu.
+
+**La voix, mesurée sur ton PC** (16/12, sur secteur, llama.cpp b12977, modèles Qwen3 officiels en
+Q4_K_M ; en jetons par seconde, un mot français coûtant un peu moins de deux jetons) :
+
+| Modèle | Où | Lire la consigne | Écrire la réponse |
+| :--- | :--- | :--- | :--- |
+| Qwen3 4B (2,5 Go) | processeur, 8 fils | 41 | 7,3 |
+| Qwen3 4B | puce Iris Xe | 168 à 174 | 7,0 à 7,1 |
+| Qwen3 8B (5 Go) | processeur, 8 fils | 23 | 4,2 |
+| Qwen3 8B | puce Iris Xe | 98 à 101 | 3,8 |
+
+- La puce graphique lit la consigne quatre fois plus vite que le processeur (le rapport disait
+  4,6 fois). Pour écrire, les deux se valent.
+- **L'écriture va deux fois moins vite que prévu** : le rapport projetait 10,9 à 15,7 jetons par
+  seconde pour le 4B, et 5,5 à 7,6 pour le 8B. Son réglage « Flash Attention désactivé » ne change
+  presque rien ici (moins de 4 %, et plutôt en moins). Et sa combinaison « Flash Attention
+  désactivé, cache compressé en q8_0 » est refusée par llama.cpp : le cache compressé exige Flash
+  Attention.
+- **La scène du prêt** : Maître Carrel, négociant en grain, refuse puis accepte un prêt à Elias,
+  selon la décision du moteur ; puis l'interprète traduit une autre demande d'Elias en ordre. Deux
+  versions de la consigne, sur la puce Iris Xe :
+
+  | | 4B | 8B |
+  | :--- | :--- | :--- |
+  | Premier mot, à la première réplique | 4,6 à 7,3 s | 8,8 à 9,6 s |
+  | Premier mot ensuite (le début de la conversation reste en mémoire) | 2,0 à 3,3 s | 3,5 s |
+  | Une réplique entière (45 à 65 mots) | 15 à 25 s | 31 à 37 s |
+  | L'interprète (ton texte devient un ordre) | 10 à 15 s | 23 à 28 s |
+  | Vitesse d'écriture | 3,5 à 4 mots par seconde, à peu près celle de la lecture | 2 mots par seconde |
+
+- **La qualité.** Avec ma première consigne, le 4B a recopié la réplique du joueur et glissé un mot
+  anglais (« Cent-twenty pièces ») ; et les deux modèles ont pris la demande de prêt pour une
+  demande en mariage. Avec une consigne mieux construite (la décision du moteur présentée comme
+  secrète, des étiquettes courtes et définies pour l'interprète), les deux restent dans leur
+  personnage, dans un français correct et d'époque, et l'interprète du 8B a tout juste. **Mais les
+  deux contredisent encore le moteur** : le 8B a écrit deux fois « soixante-dix pièces » au lieu
+  de 80, et le 4B « je prends cent vingt pièces » au lieu de les prêter. Le filtre que prévoit le
+  rapport, qui vérifie les montants avant d'afficher la réponse, est donc indispensable.
+- **Mon verdict** : la voix marche sur ton PC, hors ligne et gratuite, mais elle est lente. Entre ton
+  texte et le premier mot du personnage, compte 12 à 15 s avec le 4B et 26 à 31 s avec le 8B ; puis
+  la réplique se déroule à la vitesse de lecture (4B) ou deux fois plus lentement (8B). C'est
+  jouable pour une lettre, une négociation ou un discours, pas pour un bavardage rapide. Les pistes
+  à mesurer en F5 : un ordre plus court (sans espaces ni retours à la ligne, deux fois moins de
+  jetons), le début de la conversation préparé pendant que tu écris, et un tout petit modèle qui
+  devine les mots du 8B pour l'accélérer (le « décodage spéculatif » de llama.cpp).
+
+**Ce que ça change** :
+- **La vision est réécrite**, à valider par toi : ton rôle, le temps, les trois lois, le monde, les
+  choix techniques et la nouvelle feuille de route.
+- **La feuille de route** devient : F3 une vie ; F4 des gens qui pensent ; F5 la parole (la voix
+  IA) ; F6 le grand monde (les provinces, la carte géante, les sous-hexagones) ; F7 la matière ;
+  F8 les organisations et l'État ; F9 le savoir ; F10 le pouvoir et la guerre. Puis les épidémies,
+  les langues, les religions, les médias, la zone grise, la Terre et la 3D.
+- **Le rapport devient la référence des consignes**, formule par formule, après vérification.
 
 ## Repères
 
