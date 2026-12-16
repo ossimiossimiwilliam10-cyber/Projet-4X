@@ -514,6 +514,7 @@ describe('saved games of F1', () => {
     tile.improvement = 'mine';
     state.units = [{ id: 1, type: 'workers', owner: 0, tile: 31, movesLeft: 0, destination: null, skipped: false, work: { work: 'clear', turnsLeft: 3 } }];
     state.nextUnitId = 2;
+    state.nextCityId = 2;
 
     const saved = serialize(state);
     const loaded = deserialize(saved);

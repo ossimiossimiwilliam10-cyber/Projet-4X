@@ -123,6 +123,9 @@ export function formatLoadError(result: Exclude<LoadResult, { ok: true }>): stri
     return 'Sauvegarde illisible ou endommagée.';
   }
   if (result.reason === 'WrongVersion') {
+    if (result.found > result.expected) {
+      return `Cette sauvegarde vient d'une version plus récente du jeu (v${result.found} ; le jeu connaît v${result.expected}). Mettez le jeu à jour pour la charger.`;
+    }
     return `Version de sauvegarde incompatible (trouvée : v${result.found}, attendue : v${result.expected}).`;
   }
   return DEFAULT_LOAD_ERROR_MESSAGE;
