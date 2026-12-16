@@ -1,0 +1,73 @@
+# Passation : où en est le projet
+
+Tenue à jour par Claude, le chef de projet, à la fin de chaque séance. Elle sert à quiconque
+reprend le projet : le chef par intérim pendant un relais (voir `equipe/RELAIS.md`), ou Claude
+lui-même à son retour.
+
+**Dernière mise à jour : 16/12/2026.**
+
+## Ce qui est fait
+
+| Étape | Contenu | Notes |
+| :--- | :--- | :--- |
+| F0, le socle | Vite, TypeScript strict, React, PixiJS, Immer, Vitest, ESLint ; le moteur pur | Claude |
+| F1, les fondations | La carte en hexagones, les unités, le brouillard, les adversaires, la sauvegarde | Codex 12/20 (moteur), Antigravity 16/20 (interface) |
+| F2, les villes vivent | La croissance, la production, les colons et les ouvriers, les aménagements, l'IA qui s'étend | Codex 15/20, Antigravity 16/20 |
+
+Les relectures détaillées sont dans `equipe/RELECTURES.md`. Le jeu se lance par `npm run dev`. Il
+doit rester fluide sur la machine de William, un portable à puce graphique Intel Iris Xe.
+
+## La direction : une nouvelle vision, pas encore validée
+
+Le 16/12, William a changé de cap avec Gemini : le 4X classique devient une simulation de vie. Le
+brouillon de la nouvelle vision est sur la branche `claude/brouillon-vision` (`docs/vision.md`).
+En bref :
+
+- William incarne un personnage mortel, ordinaire au départ ; à sa mort, il continue avec son
+  héritier ;
+- un jour par tour, avec une avance rapide qui s'arrête quand quelque chose le concerne ;
+- une voix IA, un petit modèle de langue installé sur son PC, donne la parole aux personnages ;
+  le moteur décide, la voix ne fait que dire ;
+- les étapes proposées : F3 Une vie, F4 Des gens qui pensent, F5 La parole, F6 Le grand monde,
+  F7 La matière, F8 Les organisations et l'État, F9 Le savoir, F10 Le pouvoir et la guerre.
+
+**Tant que William ne l'a pas validé, le `docs/vision.md` de `main` reste l'ancienne vision, et
+les consignes de F3 ne sont pas écrites.**
+
+Les sources : `docs/carnet-d-idees.md` (les idées 1 à 7, avec l'avis de Claude) et
+`docs/sources/` (la conversation de William avec Gemini et le rapport d'architecture de 76 pages).
+**Le rapport contient des erreurs de formules** (voir l'idée 7 du carnet) : vérifie toute formule
+par un essai avant de l'utiliser.
+
+## La file : ce qui est prêt à lancer
+
+Rien pour l'instant. Les consignes de F3 viendront après la validation de la vision.
+
+## L'équipe
+
+| Stagiaire | Dossier | Notes | À savoir |
+| :--- | :--- | :--- | :--- |
+| Codex (OpenAI) | `Projet-4X-codex` | F1 12, F2 15 | Précis quand la consigne est détaillée. Exige des essais qui regardent le résultat, pas seulement le code. Quota mensuel. |
+| Antigravity (Google) | `Projet-4X-antigravity` | F1 16, F2 16 | Le meilleur à l'interface. Quota hebdomadaire court : un commit au moins toutes les 30 minutes. S'il s'arrête, ne lui dis pas « continue » : regarde ses commits et relance-le au bon endroit. |
+| DeepSeek (V4 Pro, par Codewhale) | `Projet-4X-deepseek` | pas encore noté | Payé à l'usage, sans limite par semaine. Il se lance dans un PowerShell, par `codewhale` dans son dossier, et demande l'accord avant chaque commande. |
+
+## Les dossiers
+
+- `C:\Users\User\Desktop\Projet-4X` : `main`, où William joue quand Claude est là.
+- `C:\Users\User\Desktop\Projet-4X-relais` : la branche `relais`, pour le chef par intérim.
+- `Projet-4X-codex`, `Projet-4X-antigravity` et `Projet-4X-deepseek` : un par stagiaire.
+
+## Ce qui marche (les leçons de F1 et F2)
+
+- Couper chaque étape en deux moitiés, le moteur et l'interface, reliées par un contrat écrit et
+  un squelette qui compile : les deux travaillent en même temps, et leur réunion est courte.
+- Écrire dans la consigne les tables de chiffres (rendements, coûts, croissance) : ce sont les
+  réglages de William.
+- Exiger des essais qui regardent le résultat. En F1, le monde généré était vide ou glacé, et
+  aucun essai ne le voyait.
+- Relire par diff, lancer le contrôle complet, puis jouer.
+- Un commit par partie : si une session s'arrête, rien n'est perdu.
+
+## Les décisions qui attendent William
+
+- Le brouillon de vision : le valider ou le corriger. Lui seul décide.

@@ -1,4 +1,4 @@
-# Règles du projet, pour tous les agents (Codex, Antigravity, Claude)
+# Règles du projet, pour tous les agents (Codex, Antigravity, DeepSeek, Claude)
 
 **Projet 4X** est le jeu de stratégie personnel de William (nom de code, en attendant le vrai nom).
 C'est un projet **indépendant d'ELPIS** : ne lis ni ne modifie jamais
@@ -10,6 +10,7 @@ C'est un projet **indépendant d'ELPIS** : ne lis ni ne modifie jamais
 - Lis `docs/vision.md`, puis ta consigne dans `equipe/`.
 - Travaille sur la branche que ta consigne nomme, jamais sur `main` : Claude, le chef de projet,
   relit, note et fusionne.
+- Reste dans ton dossier de travail : ne lis et n'écris rien en dehors.
 
 ## L'architecture (ne la contourne pas)
 
@@ -56,8 +57,14 @@ Aucune personne réelle comme dirigeant.
 
 - Des commits petits et fréquents, messages en français : si ta session s'arrête, rien n'est perdu.
 - Jamais de `git push`, de `--force`, ni de réécriture de `main`.
-- Ne modifie pas `docs/vision.md`, `docs/carnet-d-idees.md` ni ce fichier : propose tes idées dans
-  ton compte rendu.
+- Ne modifie pas `docs/vision.md`, `docs/carnet-d-idees.md`, `equipe/PASSATION.md`,
+  `equipe/RELECTURES.md` ni ce fichier : propose tes idées dans ton compte rendu.
+
+## Quand Claude est absent
+
+Claude a une limite d'usage par semaine. Pendant son absence, un stagiaire tient le projet comme
+chef par intérim, sans jamais toucher `main` : tout est dans `equipe/RELAIS.md`. L'état du projet
+est dans `equipe/PASSATION.md`.
 
 ## À la fin
 
