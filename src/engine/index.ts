@@ -1,7 +1,7 @@
 import type { EngineApi } from './contract';
 import { applyCommand, findPathForUnit, legalCommands, reachableTiles, unitsAwaitingOrders } from './commands';
 import { newGame } from './state';
-import { deserialize, serialize } from './save';
+import { deserialize, serialize } from './save/index';
 import { unitTypeInfo } from './rules/units';
 import { buildingInfo } from './rules/buildings';
 import { cityReport, citiesAwaitingOrders, productionOptions, tileYield, workOptions } from './cities';

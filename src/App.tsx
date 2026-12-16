@@ -16,7 +16,7 @@ export default function App({ sessionDeps }: AppProps) {
         selectedUnitId={session.selectedUnitId}
         selectedCityId={session.selectedCityId}
         messages={session.messages}
-        hasManualSave={session.hasManualSave}
+        drawers={session.drawers}
         cameraFocusKey={session.cameraFocusKey}
         focusedTile={session.focusedTile}
         tileFocusKey={session.tileFocusKey}
@@ -26,7 +26,8 @@ export default function App({ sessionDeps }: AppProps) {
         onSelectOnTile={session.selectOnTile}
         onSelectNextAwaiting={session.selectNextAwaiting}
         onSaveManual={session.saveManual}
-        onLoadManual={session.loadManual}
+        onLoadDrawer={session.loadDrawer}
+        onDeleteDrawer={session.deleteDrawer}
         onExportFile={session.exportFile}
         onImportFile={session.importFile}
         onReturnHome={session.returnHome}
@@ -36,15 +37,18 @@ export default function App({ sessionDeps }: AppProps) {
 
   return (
     <HomeScreen
-      hasAutoSave={session.hasAutoSave}
-      hasManualSave={session.hasManualSave}
+      drawers={session.drawers}
+      vaultAvailable={session.vaultAvailable}
       errorMessage={session.homeError}
       onStartNewGame={session.startNewGame}
       onContinue={() => {
         void session.continueAuto();
       }}
-      onLoadManual={() => {
-        void session.loadManual();
+      onLoadDrawer={(id) => {
+        void session.loadDrawer(id);
+      }}
+      onDeleteDrawer={(id) => {
+        void session.deleteDrawer(id);
       }}
       onImportFile={(file) => {
         void session.importFile(file);

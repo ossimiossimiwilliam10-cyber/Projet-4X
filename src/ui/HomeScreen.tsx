@@ -1,15 +1,18 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { GAME_TITLE } from '../app/meta';
+import type { SaveDrawer } from '../app/vault';
 import type { MapSize, NewGameOptions } from '../engine/contract';
 import { MAP_SIZE_LABELS, UI_LABELS } from './labels';
+import SaveDrawers from './SaveDrawers';
 
 export interface HomeScreenProps {
-  hasAutoSave: boolean;
-  hasManualSave: boolean;
+  drawers: readonly SaveDrawer[];
+  vaultAvailable: boolean;
   errorMessage: string | null;
   onStartNewGame(options: NewGameOptions): void;
   onContinue(): void;
-  onLoadManual(): void;
+  onLoadDrawer(id: number): void;
+  onDeleteDrawer(id: number): void;
   onImportFile(file: File): void;
 }
 
@@ -21,18 +24,23 @@ function randomSeed(): number {
 }
 
 export default function HomeScreen({
-  hasAutoSave,
-  hasManualSave,
+  drawers,
+  vaultAvailable,
   errorMessage,
   onStartNewGame,
   onContinue,
-  onLoadManual,
+  onLoadDrawer,
+  onDeleteDrawer,
   onImportFile,
 }: HomeScreenProps) {
   const [seedInput, setSeedInput] = useState<string>(() => String(randomSeed()));
   const [mapSize, setMapSize] = useState<MapSize>('standard');
   const [opponents, setOpponents] = useState<number>(3);
+  const [drawersOpen, setDrawersOpen] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const hasAutoSave = drawers.some((drawer) => drawer.type === 'auto');
+  const hasAnyDrawer = drawers.length > 0;
 
   const handleRollSeed = () => {
     setSeedInput(String(randomSeed()));
@@ -69,6 +77,12 @@ export default function HomeScreen({
         {errorMessage && (
           <div className="home-error" role="alert">
             {errorMessage}
+          </div>
+        )}
+
+        {!vaultAvailable && (
+          <div className="home-notice" role="note">
+            {UI_LABELS.homeStorageUnavailable}
           </div>
         )}
 
@@ -155,8 +169,8 @@ export default function HomeScreen({
               <button
                 type="button"
                 className="btn btn-secondary"
-                disabled={!hasManualSave}
-                onClick={onLoadManual}
+                disabled={!hasAnyDrawer}
+                onClick={() => setDrawersOpen(true)}
               >
                 {UI_LABELS.loadButton}
               </button>
@@ -181,6 +195,18 @@ export default function HomeScreen({
           </section>
         </div>
       </div>
+
+      {drawersOpen && (
+        <SaveDrawers
+          drawers={drawers}
+          onLoad={(id) => {
+            setDrawersOpen(false);
+            onLoadDrawer(id);
+          }}
+          onDelete={onDeleteDrawer}
+          onClose={() => setDrawersOpen(false)}
+        />
+      )}
     </main>
   );
 }

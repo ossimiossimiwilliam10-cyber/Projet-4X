@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   CityId,
   Command,
@@ -13,6 +13,8 @@ import {
   formatGameEvents,
   formatLoadError,
   formatRefusalReason,
+  formatSaveFailure,
+  formatSaveSuccess,
   UI_LABELS,
   type FeedDraft,
   type MessageTone,
@@ -20,12 +22,11 @@ import {
 import { engine } from './engine';
 import {
   downloadSaveFile,
-  hasSavedGame,
+  getDefaultStorage,
   importSaveFile,
-  loadFromSlot,
-  saveToSlot,
   type KeyValueStorage,
 } from './storage';
+import { vault, type SaveDrawer, type SaveVault } from './vault';
 
 export type ScreenMode = 'home' | 'game';
 
@@ -43,7 +44,10 @@ export type ActiveSelection =
 const MAX_FEED_MESSAGES = 7;
 
 export interface SessionDependencies {
+  /** The old localStorage, for the one-time recovery of the old saves; the tests inject one. */
   storage?: KeyValueStorage | null;
+  /** The vault that keeps the drawers; the tests inject their own. */
+  vault?: SaveVault;
 }
 
 export interface GameSession {
@@ -55,6 +59,8 @@ export interface GameSession {
   homeError: string | null;
   hasAutoSave: boolean;
   hasManualSave: boolean;
+  vaultAvailable: boolean;
+  drawers: readonly SaveDrawer[];
   cameraFocusKey: number;
   focusedTile: TileIndex | null;
   tileFocusKey: number;
@@ -68,6 +74,9 @@ export interface GameSession {
   saveManual(): Promise<boolean>;
   loadManual(): Promise<boolean>;
   continueAuto(): Promise<boolean>;
+  loadDrawer(id: number): Promise<boolean>;
+  deleteDrawer(id: number): Promise<boolean>;
+  refreshDrawers(): Promise<void>;
   exportFile(): void;
   importFile(file: File): Promise<boolean>;
   returnHome(): void;
@@ -124,10 +133,14 @@ function pickSelectionAfterUnitOrder(
   return null;
 }
 
+function latestManualDrawerName(drawers: readonly SaveDrawer[]): SaveDrawer | null {
+  const manual = drawers.filter((drawer) => drawer.type === 'manual');
+  return manual[0] ?? null;
+}
+
 export function useGameSession(deps?: SessionDependencies): GameSession {
   const customStorage = deps?.storage;
-  const resolveHasSave = (slot: 'auto' | 'manual') =>
-    customStorage !== undefined ? hasSavedGame(slot, customStorage) : hasSavedGame(slot);
+  const activeVault: SaveVault = deps?.vault ?? vault;
 
   const [screen, setScreen] = useState<ScreenMode>('home');
   const [gameState, setGameState] = useState<GameState | null>(null);
@@ -135,8 +148,8 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
   const [selectedCityId, setSelectedCityId] = useState<CityId | null>(null);
   const [messages, setMessages] = useState<readonly FeedMessage[]>([]);
   const [homeError, setHomeError] = useState<string | null>(null);
-  const [hasAutoSave, setHasAutoSave] = useState<boolean>(() => resolveHasSave('auto'));
-  const [hasManualSave, setHasManualSave] = useState<boolean>(() => resolveHasSave('manual'));
+  const [drawers, setDrawers] = useState<readonly SaveDrawer[]>([]);
+  const [vaultAvailable, setVaultAvailable] = useState<boolean>(false);
   const [cameraFocusKey, setCameraFocusKey] = useState<number>(0);
   const [focusedTile, setFocusedTile] = useState<TileIndex | null>(null);
   const [tileFocusKey, setTileFocusKey] = useState<number>(0);
@@ -145,6 +158,7 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
   const gameStateRef = useRef<GameState | null>(null);
   const selectionRef = useRef<ActiveSelection>(null);
   const nextMessageIdRef = useRef<number>(1);
+  const autoSaveFailureShownRef = useRef<boolean>(false);
 
   const applySelection = useCallback((next: ActiveSelection) => {
     selectionRef.current = next;
@@ -178,6 +192,7 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
     (loadedState: GameState, announcement: string) => {
       const firstAwaiting = buildAwaitingQueue(loadedState)[0] ?? null;
       gameStateRef.current = loadedState;
+      autoSaveFailureShownRef.current = false;
       setGameState(loadedState);
       applySelection(firstAwaiting);
       setHomeError(null);
@@ -188,6 +203,10 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
     },
     [applySelection, pushDrafts],
   );
+
+  const refreshDrawers = useCallback(async (): Promise<void> => {
+    setDrawers(await activeVault.listDrawers());
+  }, [activeVault]);
 
   const startNewGame = useCallback(
     (options: NewGameOptions) => {
@@ -225,13 +244,18 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
       if (command.type === 'EndTurn') {
         const firstAwaiting = buildAwaitingQueue(nextState)[0] ?? null;
         applySelection(firstAwaiting);
-        const savePromise =
-          customStorage !== undefined
-            ? saveToSlot('auto', nextState, customStorage)
-            : saveToSlot('auto', nextState);
-        void savePromise.then((saved) => {
-          if (saved) setHasAutoSave(true);
-        });
+        void (async () => {
+          const saved = await activeVault.saveAutoDrawer(nextState);
+          if (saved.ok) {
+            await refreshDrawers();
+            return;
+          }
+          // A failed automatic save is said once per session, not every turn, with what to do.
+          if (!autoSaveFailureShownRef.current) {
+            autoSaveFailureShownRef.current = true;
+            pushDrafts([{ tone: 'warning', text: UI_LABELS.autoSaveError }]);
+          }
+        })();
       } else if ('unitId' in command) {
         const nextSelection = pickSelectionAfterUnitOrder(
           currentState,
@@ -248,7 +272,7 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
 
       return result;
     },
-    [applySelection, customStorage, pushDrafts],
+    [activeVault, applySelection, pushDrafts, refreshDrawers],
   );
 
   const selectUnit = useCallback(
@@ -363,37 +387,92 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
     [openLoadedState, pushDrafts, screen],
   );
 
+  // At launch: ask the browser to keep the data, recover the old localStorage saves once,
+  // and say on the home screen when there is no IndexedDB at all.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const available = await activeVault.available();
+      if (cancelled) return;
+      setVaultAvailable(available);
+      if (!available) return;
+      const legacyStorage = customStorage !== undefined ? customStorage : getDefaultStorage();
+      await activeVault.migrateLegacySaves(legacyStorage);
+      await refreshDrawers();
+      void activeVault.requestPersistence();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeVault, customStorage, refreshDrawers]);
+
   const saveManual = useCallback(async (): Promise<boolean> => {
     const state = gameStateRef.current;
     if (!state) return false;
-    const ok =
-      customStorage !== undefined
-        ? await saveToSlot('manual', state, customStorage)
-        : await saveToSlot('manual', state);
-    if (ok) {
-      setHasManualSave(true);
-      pushDrafts([{ tone: 'success', text: UI_LABELS.saveSuccess }]);
-    } else {
-      pushDrafts([{ tone: 'warning', text: UI_LABELS.saveError }]);
+    const result = await activeVault.saveDrawer(state, { type: 'manual' });
+    if (result.ok) {
+      await refreshDrawers();
+      pushDrafts([{ tone: 'success', text: formatSaveSuccess(result.drawer.name) }]);
+      return true;
     }
-    return ok;
-  }, [customStorage, pushDrafts]);
+    pushDrafts([{ tone: 'warning', text: formatSaveFailure(result.reason) }]);
+    return false;
+  }, [activeVault, pushDrafts, refreshDrawers]);
 
   const loadManual = useCallback(async (): Promise<boolean> => {
-    const result =
-      customStorage !== undefined
-        ? await loadFromSlot('manual', customStorage)
-        : await loadFromSlot('manual');
-    return handleLoadResult(result, UI_LABELS.loadSuccess);
-  }, [customStorage, handleLoadResult]);
+    const list = await activeVault.listDrawers();
+    const latest = latestManualDrawerName(list);
+    if (latest === null) {
+      pushDrafts([{ tone: 'warning', text: UI_LABELS.noManualSave }]);
+      return false;
+    }
+    const game = await activeVault.loadDrawer(latest.id);
+    if (game === null) {
+      return handleLoadResult({ ok: false, reason: 'Unreadable' }, UI_LABELS.loadSuccess);
+    }
+    return handleLoadResult(game.result, UI_LABELS.loadSuccess);
+  }, [activeVault, handleLoadResult, pushDrafts]);
+
+  const loadDrawer = useCallback(
+    async (id: number): Promise<boolean> => {
+      const game = await activeVault.loadDrawer(id);
+      if (game === null) {
+        return handleLoadResult({ ok: false, reason: 'Unreadable' }, UI_LABELS.loadSuccess);
+      }
+      return handleLoadResult(game.result, UI_LABELS.loadSuccess);
+    },
+    [activeVault, handleLoadResult],
+  );
+
+  const deleteDrawer = useCallback(
+    async (id: number): Promise<boolean> => {
+      const deleted = await activeVault.deleteDrawer(id);
+      await refreshDrawers();
+      if (!deleted) {
+        pushDrafts([{ tone: 'warning', text: UI_LABELS.deleteError }]);
+      }
+      return deleted;
+    },
+    [activeVault, pushDrafts, refreshDrawers],
+  );
 
   const continueAuto = useCallback(async (): Promise<boolean> => {
-    const result =
-      customStorage !== undefined
-        ? await loadFromSlot('auto', customStorage)
-        : await loadFromSlot('auto');
-    return handleLoadResult(result, UI_LABELS.loadSuccess);
-  }, [customStorage, handleLoadResult]);
+    const latest = await activeVault.loadLatestAuto();
+    if (latest === null) {
+      setHomeError(UI_LABELS.noAutoSave);
+      return false;
+    }
+    if (!latest.game.result.ok) {
+      return handleLoadResult(latest.game.result, UI_LABELS.loadSuccess);
+    }
+    // « Continuer » takes the most recent save that loads; if one was skipped, say it.
+    const skipped = latest.skipped;
+    const announcement =
+      skipped > 0
+        ? `La sauvegarde automatique la plus récente est illisible : reprise de la précédente (${skipped} ignorée${skipped > 1 ? 's' : ''}).`
+        : UI_LABELS.loadSuccess;
+    return handleLoadResult(latest.game.result, announcement);
+  }, [activeVault, handleLoadResult]);
 
   const exportFile = useCallback(() => {
     const state = gameStateRef.current;
@@ -411,15 +490,10 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
   );
 
   const returnHome = useCallback(() => {
-    setHasAutoSave(
-      customStorage !== undefined ? hasSavedGame('auto', customStorage) : hasSavedGame('auto'),
-    );
-    setHasManualSave(
-      customStorage !== undefined ? hasSavedGame('manual', customStorage) : hasSavedGame('manual'),
-    );
     setHomeError(null);
     setScreen('home');
-  }, [customStorage]);
+    void refreshDrawers();
+  }, [refreshDrawers]);
 
   const clearHomeError = useCallback(() => {
     setHomeError(null);
@@ -432,8 +506,10 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
     selectedCityId,
     messages,
     homeError,
-    hasAutoSave,
-    hasManualSave,
+    hasAutoSave: drawers.some((drawer) => drawer.type === 'auto'),
+    hasManualSave: drawers.some((drawer) => drawer.type === 'manual'),
+    vaultAvailable,
+    drawers,
     cameraFocusKey,
     focusedTile,
     tileFocusKey,
@@ -447,6 +523,9 @@ export function useGameSession(deps?: SessionDependencies): GameSession {
     saveManual,
     loadManual,
     continueAuto,
+    loadDrawer,
+    deleteDrawer,
+    refreshDrawers,
     exportFile,
     importFile,
     returnHome,

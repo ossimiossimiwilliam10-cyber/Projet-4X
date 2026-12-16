@@ -3,9 +3,8 @@ import { GAME_TITLE } from '../app/meta';
 import { UI_LABELS } from './labels';
 
 export interface GameMenuProps {
-  hasManualSave: boolean;
   onSave(): void;
-  onLoad(): void;
+  onOpenLoad(): void;
   onExport(): void;
   onImport(file: File): void;
   onReturnHome(): void;
@@ -13,9 +12,8 @@ export interface GameMenuProps {
 }
 
 export default function GameMenu({
-  hasManualSave,
   onSave,
-  onLoad,
+  onOpenLoad,
   onExport,
   onImport,
   onReturnHome,
@@ -46,12 +44,7 @@ export default function GameMenu({
             {UI_LABELS.saveButton}
           </button>
 
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={!hasManualSave}
-            onClick={onLoad}
-          >
+          <button type="button" className="btn btn-secondary" onClick={onOpenLoad}>
             {UI_LABELS.loadButton}
           </button>
 

@@ -118,11 +118,47 @@ export function formatRefusalReason(reason: string): string {
 
 export const DEFAULT_LOAD_ERROR_MESSAGE = 'Impossible de charger cette sauvegarde.';
 
+/** What a failed save looks like, depending on the vault's reason. */
+export type SaveFailureReason = 'Unavailable' | 'QuotaExceeded';
+
+export function formatSaveFailure(reason: SaveFailureReason): string {
+  if (reason === 'QuotaExceeded') {
+    return 'Impossible de sauvegarder : la place manque. Supprimez un tiroir ou exportez la partie dans un fichier.';
+  }
+  return 'Impossible de sauvegarder : le stockage du navigateur est indisponible. Exportez la partie dans un fichier pour la garder.';
+}
+
+export function formatSaveSuccess(drawerName: string): string {
+  return `Partie sauvegardée dans le tiroir « ${drawerName} ».`;
+}
+
+const FRENCH_MONTHS = [
+  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+] as const;
+
+/** « 16 décembre 2026, 14:30 » — in French, without depending on the locale of the machine. */
+export function formatDrawerDate(milliseconds: number): string {
+  const date = new Date(milliseconds);
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${date.getDate()} ${FRENCH_MONTHS[date.getMonth()]} ${date.getFullYear()}, ${hours}:${minutes}`;
+}
+
+export function formatDrawerSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
 export function formatLoadError(result: Exclude<LoadResult, { ok: true }>): string {
   if (result.reason === 'Unreadable') {
     return 'Sauvegarde illisible ou endommagée.';
   }
   if (result.reason === 'WrongVersion') {
+    if (result.found > result.expected) {
+      return `Cette sauvegarde vient d'une version plus récente du jeu (v${result.found} ; le jeu connaît v${result.expected}). Mettez le jeu à jour pour la charger.`;
+    }
     return `Version de sauvegarde incompatible (trouvée : v${result.found}, attendue : v${result.expected}).`;
   }
   return DEFAULT_LOAD_ERROR_MESSAGE;
@@ -435,10 +471,17 @@ export const UI_LABELS = {
   opponentsLabel: 'Adversaires',
   startNewGameButton: 'Nouvelle partie',
   continueButton: 'Continuer',
-  loadButton: 'Charger',
+  loadButton: 'Charger…',
   importButton: 'Importer un fichier',
   saveButton: 'Sauvegarder',
   exportButton: 'Exporter dans un fichier',
+  drawersTitle: 'Choisir une sauvegarde',
+  drawerLoadButton: 'Charger',
+  drawerDeleteButton: 'Supprimer',
+  drawerTypeAuto: 'Automatique',
+  drawerTypeManual: 'Manuelle',
+  drawersEmpty: 'Aucune sauvegarde pour l’instant.',
+  homeStorageUnavailable: 'Le stockage du navigateur est indisponible ici : les sauvegardes peuvent ne pas survivre à la fermeture de la page. L’export et l’import de fichiers restent possibles.',
   returnHomeButton: "Retour à l'accueil",
   endTurnButton: 'Fin du tour',
   menuButton: 'Menu',
@@ -449,6 +492,10 @@ export const UI_LABELS = {
   skippedThisTurn: 'En attente ce tour',
   unknownTile: 'Terre inconnue',
   saveSuccess: 'Partie sauvegardée.',
+  autoSaveError: 'La sauvegarde automatique a échoué. Exportez la partie dans un fichier pour ne rien perdre.',
+  noAutoSave: 'Aucune sauvegarde automatique à reprendre.',
+  noManualSave: 'Aucune sauvegarde manuelle à charger.',
+  deleteError: 'Impossible de supprimer ce tiroir.',
   saveError: 'Échec de la sauvegarde locale.',
   loadSuccess: 'Sauvegarde chargée.',
   exportSuccess: 'Sauvegarde exportée en JSON.',
